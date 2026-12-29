@@ -1,0 +1,3754 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>IbaiBus - Simulador de Autobús</title>
+  <style>
+    /* =========================================
+       VARIABLES DINÁMICAS (SKINS DE GARAJE)
+       ========================================= */
+    :root {
+      --bus-main: #16a34a;
+      --bus-bright: #22c55e;
+      --bus-dark: #14532d;
+      --bus-accent: #4ade80;
+      --bus-light: #bbf7d0;
+      --dash-dark: #1e293b;
+      --dash-panel: #0f172a;
+      --text-light: #f8fafc;
+      --led-off: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #0b1320;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: var(--text-light);
+      touch-action: none;
+    }
+
+    /* =========================================
+       CONTENEDOR PRINCIPAL
+       ========================================= */
+    #game-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(180deg, var(--bus-dark) 0%, #0b1320 100%);
+    }
+
+    /* =========================================
+       ÁREA DE VISIÓN (PARABRISAS / EXTERIOR)
+       ========================================= */
+    #windshield-area {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      border-left: 6px solid var(--bus-main);
+      border-right: 6px solid var(--bus-main);
+      border-bottom: 4px solid var(--bus-dark);
+      overflow: hidden;
+      background: #38bdf8;
+    }
+
+    #roadCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* =========================================
+       HUD LATERAL (CENTRO COMPLETAMENTE LIBRE)
+       ========================================= */
+    .hud-corner {
+      position: absolute;
+      top: 8px;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-width: 44vw;
+      pointer-events: none;
+    }
+    .hud-corner.left { left: 8px; align-items: flex-start; }
+    .hud-corner.right { right: 8px; align-items: flex-end; }
+
+    .hud-card {
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      border: 1.5px solid var(--bus-accent);
+      border-radius: 12px;
+      padding: 6px 9px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+      pointer-events: auto;
+    }
+
+    .route-header {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-bottom: 2px;
+    }
+    .brand-badge {
+      background: linear-gradient(135deg, var(--bus-bright), var(--bus-dark));
+      color: #fff;
+      font-weight: 900;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--bus-light);
+    }
+    .route-progress {
+      font-size: 11px;
+      font-weight: 800;
+      color: #93c5fd;
+    }
+    .zone-chip {
+      font-size: 10px;
+      font-weight: 800;
+      background: rgba(30, 41, 59, 0.92);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: #e2e8f0;
+    }
+
+    .stop-info-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .stop-name-text {
+      font-size: clamp(11px, 1.7vw, 14px);
+      font-weight: 900;
+      color: #ffffff;
+    }
+    .stop-dist-text {
+      font-size: clamp(11px, 1.7vw, 14px);
+      font-weight: 900;
+      color: var(--bus-accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .speed-comfort-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 3px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #cbd5e1;
+      flex-wrap: wrap;
+    }
+    .speed-comfort-row .val {
+      color: var(--bus-accent);
+      font-variant-numeric: tabular-nums;
+    }
+    .gear-badge {
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--bus-dark);
+      color: var(--bus-light);
+      font-weight: 900;
+    }
+    .gear-badge.gear-r {
+      background: #7f1d1d;
+      color: #fecaca;
+    }
+
+    /* Medidor compacto de comodidad de pasajeros */
+    .comfort-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .comfort-bar-bg {
+      width: 44px;
+      height: 7px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #475569;
+    }
+    .comfort-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: #22c55e;
+      transition: width 0.2s, background-color 0.2s;
+    }
+
+    /* Avisos de carretera y eventos (debajo del panel izquierdo) */
+    #event-alert {
+      background: rgba(15, 23, 42, 0.88);
+      border-left: 4px solid var(--bus-bright);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: clamp(10px, 1.45vw, 12px);
+      font-weight: 800;
+      color: #f8fafc;
+      max-width: 280px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.38);
+      pointer-events: none;
+      display: none;
+    }
+    #event-alert.show { display: block; }
+    #event-alert.alert {
+      background: rgba(180, 83, 9, 0.92);
+      border-left-color: #fef08a;
+    }
+    #event-alert.danger {
+      background: rgba(185, 28, 28, 0.94);
+      border-left-color: #fecaca;
+    }
+    #event-alert.success {
+      background: rgba(21, 128, 61, 0.92);
+      border-left-color: #bbf7d0;
+    }
+    #event-alert.siren {
+      background: linear-gradient(90deg, rgba(29, 78, 216, 0.94), rgba(185, 28, 28, 0.94));
+      border-left-color: #ffffff;
+    }
+
+    /* Panel Derecho: Temporizador, Puntos, Pasajeros y Botones Rápidos */
+    .stats-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: clamp(11px, 1.55vw, 13px);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #f8fafc;
+    }
+    .stat-pill .val {
+      color: var(--bus-accent);
+      font-weight: 900;
+    }
+
+    #hud-timer-pill {
+      background: #0f172a;
+      border: 1.5px solid #38bdf8;
+      border-radius: 8px;
+      padding: 2px 7px;
+      color: #e0f2fe;
+    }
+    #hud-timer-pill .val { color: #38bdf8; }
+    #hud-timer-pill.free-mode {
+      border-color: #4ade80;
+      background: #052e16;
+    }
+    #hud-timer-pill.free-mode .val { color: #86efac; }
+    #hud-timer-pill.low-time {
+      border-color: #ef4444;
+      background: #450a0a;
+      animation: timerPulse 0.65s infinite alternate;
+    }
+    #hud-timer-pill.low-time .val { color: #fca5a5; }
+
+    @keyframes timerPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); box-shadow: 0 0 12px rgba(239, 68, 68, 0.85); }
+    }
+
+    .quick-btns-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .mini-btn {
+      background: rgba(15, 23, 42, 0.88);
+      color: #f8fafc;
+      border: 1.5px solid var(--bus-accent);
+      border-radius: 8px;
+      padding: 4px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
+      pointer-events: auto;
+    }
+    .mini-btn:active { transform: scale(0.95); }
+    .mini-btn.active {
+      background: var(--bus-main);
+      border-color: var(--bus-light);
+    }
+    #btn-cam-toggle {
+      background: linear-gradient(180deg, var(--bus-main) 0%, var(--bus-dark) 100%);
+      border-color: var(--bus-light);
+    }
+
+    /* Mensajes flotantes discretos */
+    #float-feed {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      margin-top: 2px;
+      pointer-events: none;
+    }
+    .float-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 900;
+      color: #ffffff;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+      animation: floatFade 2.2s ease-out forwards;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .float-pill.good {
+      background: rgba(22, 163, 74, 0.94);
+      border: 1px solid #bbf7d0;
+    }
+    .float-pill.bad {
+      background: rgba(220, 38, 38, 0.94);
+      border: 1px solid #fecaca;
+    }
+    @keyframes floatFade {
+      0% { opacity: 0; transform: translateY(6px) scale(0.94); }
+      14% { opacity: 1; transform: translateY(0) scale(1); }
+      78% { opacity: 1; transform: translateY(-4px); }
+      100% { opacity: 0; transform: translateY(-12px); }
+    }
+
+    /* Espejos laterales (solo cabina) */
+    .side-mirror {
+      position: absolute;
+      top: 32%;
+      width: 18px;
+      height: 34%;
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      border: 3px solid var(--bus-bright);
+      border-radius: 8px;
+      z-index: 8;
+      pointer-events: none;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+      opacity: 0.85;
+    }
+    .side-mirror.left { left: 4px; border-left-width: 5px; }
+    .side-mirror.right { right: 4px; border-right-width: 5px; }
+
+    /* Puertas acristaladas animadas a la derecha */
+    #bus-doors-frame {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 11%;
+      min-width: 44px;
+      max-width: 96px;
+      height: 100%;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      overflow: hidden;
+      border-left: 4px solid var(--bus-main);
+    }
+    .door-leaf {
+      width: 50%;
+      height: 100%;
+      background: linear-gradient(135deg, rgba(186, 230, 253, 0.34), rgba(15, 23, 42, 0.25));
+      border: 2px solid var(--bus-bright);
+      box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.22);
+      transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+    }
+    .door-leaf::after {
+      content: "";
+      position: absolute;
+      top: 42%;
+      width: 4px;
+      height: 22%;
+      background: #facc15;
+      border-radius: 2px;
+    }
+    .door-leaf.left-leaf::after { right: 4px; }
+    .door-leaf.right-leaf::after { left: 4px; }
+    #bus-doors-frame.open .left-leaf { transform: translateX(-85%) scaleX(0.35); }
+    #bus-doors-frame.open .right-leaf { transform: translateX(85%) scaleX(0.35); }
+
+    /* =========================================
+       SALPICADERO INFERIOR
+       ========================================= */
+    #dashboard {
+      flex: 0 0 auto;
+      width: 100%;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border-top: 4px solid var(--bus-bright);
+      display: grid;
+      grid-template-columns: 15% 1fr 15%;
+      align-items: center;
+      padding: 6px 8px;
+      gap: 6px;
+      z-index: 25;
+      box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.5);
+    }
+
+    .pedal-zone {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pedal-btn {
+      width: 100%;
+      height: 100%;
+      min-height: 74px;
+      max-height: 128px;
+      border-radius: 16px;
+      border: 3px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      font-weight: 900;
+      font-size: clamp(11px, 1.7vw, 15px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.45), inset 0 2px 6px rgba(255, 255, 255, 0.28);
+      transition: transform 0.08s, box-shadow 0.08s;
+    }
+    .pedal-btn .pedal-icon { font-size: clamp(18px, 2.6vw, 24px); }
+    #btn-brake { background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%); }
+    #btn-gas { background: linear-gradient(180deg, #22c55e 0%, #15803d 100%); }
+    .pedal-btn.pressed {
+      transform: translateY(4px) scale(0.97);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+      filter: brightness(1.12);
+    }
+
+    #center-console {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .button-bank {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+    }
+
+    .dash-btn {
+      position: relative;
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      border: 2px solid #475569;
+      border-radius: 10px;
+      color: #f8fafc;
+      padding: 5px 3px;
+      min-height: 44px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      font-size: clamp(9px, 1.15vw, 11px);
+      font-weight: 700;
+      box-shadow: 0 3px 0 #0f172a;
+      transition: transform 0.08s, border-color 0.15s;
+    }
+    .dash-btn:active, .dash-btn.pressed {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0f172a;
+    }
+    .dash-btn .btn-emoji { font-size: clamp(14px, 1.9vw, 17px); line-height: 1; }
+
+    .led {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--led-off);
+    }
+    .dash-btn.active .led,
+    .dash-btn.blink-on .led {
+      background: #4ade80;
+      box-shadow: 0 0 8px #22c55e;
+    }
+    .dash-btn.lights-on .led {
+      background: #fde047;
+      box-shadow: 0 0 8px #facc15;
+    }
+    .dash-btn.doors-open .led {
+      background: #fb923c;
+      box-shadow: 0 0 8px #f97316;
+    }
+    .dash-btn.reverse-on {
+      border-color: #f87171;
+      background: linear-gradient(180deg, #991b1b 0%, #450a0a 100%);
+    }
+    .dash-btn.reverse-on .led {
+      background: #ef4444;
+      box-shadow: 0 0 8px #f87171;
+    }
+    .dash-btn.radio-on {
+      border-color: #38bdf8;
+      background: linear-gradient(180deg, #0369a1 0%, #0c4a6e 100%);
+    }
+    .dash-btn.radio-on .led {
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+    }
+
+    #wheel-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    #steering-wrapper {
+      position: relative;
+      width: clamp(78px, 13.5vh, 122px);
+      height: clamp(78px, 13.5vh, 122px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+    }
+    #steering-wrapper:active { cursor: grabbing; }
+    #steering-wheel {
+      width: 100%;
+      height: 100%;
+      will-change: transform;
+      filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.65));
+    }
+
+    .steer-arrows-row {
+      display: flex;
+      gap: 6px;
+    }
+    .steer-btn {
+      background: #1e293b;
+      border: 1.5px solid var(--bus-accent);
+      color: #fff;
+      border-radius: 8px;
+      padding: 3px 11px;
+      font-weight: 900;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .steer-btn:active, .steer-btn.pressed {
+      background: var(--bus-main);
+    }
+
+    /* MODO VISTA EXTERIOR */
+    #game-container.exterior-mode #windshield-area {
+      border-color: #0f172a;
+    }
+    #game-container.exterior-mode .side-mirror,
+    #game-container.exterior-mode #bus-doors-frame {
+      display: none;
+    }
+    #game-container.exterior-mode #steering-wrapper {
+      display: none;
+    }
+    #game-container.exterior-mode .pedal-btn {
+      min-height: 54px;
+      flex-direction: row;
+      gap: 5px;
+    }
+
+    /* ADAPTACIÓN PANTALLAS ESTRECHAS (SIN BLOQUEOS) */
+    @media (max-width: 680px) {
+      .hud-corner { max-width: 49vw; top: 5px; }
+      .hud-corner.left { left: 5px; }
+      .hud-corner.right { right: 5px; }
+      .hud-card { padding: 4px 6px; }
+      #dashboard {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto auto;
+        padding: 5px 6px;
+        gap: 5px;
+      }
+      #center-console {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        grid-template-columns: 1fr;
+        gap: 5px;
+      }
+      #wheel-column {
+        order: -1;
+        flex-direction: row;
+        gap: 10px;
+      }
+      #steering-wrapper {
+        width: 66px;
+        height: 66px;
+      }
+      .button-bank {
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .dash-btn {
+        min-height: 38px;
+        padding: 3px 2px;
+      }
+      .pedal-zone { grid-row: 2; }
+      .pedal-btn {
+        min-height: 52px;
+        flex-direction: row;
+        gap: 6px;
+      }
+    }
+
+    /* =========================================
+       PANTALLA DE INICIO (GARAJE) Y FIN DE PARTIDA
+       ========================================= */
+    .full-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.72) 0%, rgba(2, 6, 23, 0.88) 100%);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow-y: auto;
+      pointer-events: auto;
+    }
+
+    .garage-card {
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 2.5px solid var(--bus-bright);
+      border-radius: 22px;
+      padding: 14px 18px;
+      width: min(96vw, 660px);
+      max-height: 94dvh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
+    }
+
+    .garage-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1.5px solid rgba(255, 255, 255, 0.12);
+      padding-bottom: 8px;
+    }
+    .garage-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .garage-title h1 {
+      font-size: clamp(20px, 4.5vw, 30px);
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 2px 0 var(--bus-dark);
+    }
+    .garage-record {
+      background: rgba(250, 204, 21, 0.14);
+      border: 1.5px solid #facc15;
+      color: #fde047;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .config-section {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .config-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #94a3b8;
+    }
+    .opt-grid {
+      display: grid;
+      gap: 6px;
+    }
+    .opt-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .opt-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .opt-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+
+    @media (max-width: 520px) {
+      .opt-grid.cols-4 { grid-template-columns: repeat(2, 1fr); }
+      .opt-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .opt-btn {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 11px;
+      padding: 7px 8px;
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      text-align: center;
+      transition: border-color 0.12s, background 0.12s, transform 0.08s;
+    }
+    .opt-btn small {
+      font-size: 10px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .opt-btn.selected {
+      background: rgba(22, 163, 74, 0.22);
+      border-color: var(--bus-bright);
+      color: #ffffff;
+      box-shadow: 0 0 0 1px var(--bus-accent);
+    }
+    .opt-btn:active { transform: scale(0.97); }
+
+    .skin-swatch {
+      width: 24px;
+      height: 12px;
+      border-radius: 999px;
+      border: 2px solid #ffffff;
+      display: inline-block;
+    }
+
+    .primary-cta {
+      position: relative;
+      z-index: 10000;
+      pointer-events: auto;
+      background: linear-gradient(180deg, var(--bus-accent) 0%, var(--bus-main) 100%);
+      color: #052e16;
+      border: 3px solid var(--bus-light);
+      border-radius: 999px;
+      padding: 13px 28px;
+      font-size: clamp(16px, 2.8vw, 21px);
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s;
+      width: 100%;
+    }
+    .primary-cta:active { transform: scale(0.97); }
+
+    .secondary-cta {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 2px solid #64748b;
+      border-radius: 999px;
+      padding: 11px 22px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    /* Modal Resumen Final */
+    #gameover-overlay { display: none; }
+    #gameover-overlay.open { display: flex; }
+
+    .summary-card {
+      background: rgba(15, 23, 42, 0.96);
+      border: 3px solid var(--bus-bright);
+      border-radius: 22px;
+      padding: 18px 22px;
+      width: min(92vw, 440px);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      text-align: center;
+    }
+    .summary-title {
+      font-size: clamp(22px, 5vw, 29px);
+      font-weight: 900;
+    }
+    .summary-title.win { color: #4ade80; }
+    .summary-title.lose { color: #f87171; }
+
+    .final-score-box {
+      background: linear-gradient(135deg, var(--bus-dark) 0%, #0f172a 100%);
+      border: 2px solid var(--bus-accent);
+      border-radius: 14px;
+      padding: 10px 14px;
+    }
+    .final-score-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--bus-light);
+      text-transform: uppercase;
+    }
+    .final-score-val {
+      font-size: clamp(30px, 7vw, 44px);
+      font-weight: 900;
+      color: #ffffff;
+      line-height: 1.1;
+    }
+    .record-line {
+      font-size: 13px;
+      font-weight: 800;
+      color: #facc15;
+      margin-top: 2px;
+    }
+
+    .breakdown-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: rgba(2, 6, 23, 0.65);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .breakdown-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+    .breakdown-row strong {
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+    .breakdown-row.pos strong { color: #4ade80; }
+    .summary-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- PANTALLA INICIAL: GARAJE Y CONFIGURACIÓN -->
+  <div id="start-overlay" class="full-overlay">
+    <div class="garage-card">
+      <div class="garage-header">
+        <div class="garage-title">
+          <h1>🚌 IbaiBus</h1>
+        </div>
+        <div id="garage-record" class="garage-record">🏅 Récord: 0 pts</div>
+      </div>
+
+      <div class="config-section">
+        <div class="config-label">Modo de Juego</div>
+        <div class="opt-grid cols-2" id="opt-mode">
+          <button type="button" class="opt-btn selected" data-val="timed">
+            <span>⏱️ Contrarreloj</span>
+            <small>8 paradas · 01:30</small>
+          </button>
+          <button type="button" class="opt-btn" data-val="free">
+            <span>🌴 Paseo Libre</span>
+            <small>Sin tiempo · Infinito</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="config-section">
+        <div class="config-label">Ruta / Dificultad</div>
+        <div class="opt-grid cols-3" id="opt-route">
+          <button type="button" class="opt-btn" data-val="urban">
+            <span>🏙️ Urbana</span>
+            <small>Ciudad amable</small>
+          </button>
+          <button type="button" class="opt-btn selected" data-val="mixed">
+            <span>🌄 Mixta</span>
+            <small>Ciudad y Campo</small>
+          </button>
+          <button type="button" class="opt-btn" data-val="night">
+            <span>🌙 Nocturna</span>
+            <small>Noche y tráfico</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="config-section">
+        <div class="config-label">Garaje de Colores (Skin)</div>
+        <div class="opt-grid cols-4" id="opt-skin">
+          <button type="button" class="opt-btn selected" data-val="green">
+            <span class="skin-swatch" style="background:#16a34a;"></span>
+            <span>Verde IbaiBus</span>
+          </button>
+          <button type="button" class="opt-btn" data-val="yellow">
+            <span class="skin-swatch" style="background:#eab308;"></span>
+            <span>Escolar</span>
+          </button>
+          <button type="button" class="opt-btn" data-val="red">
+            <span class="skin-swatch" style="background:#dc2626;"></span>
+            <span>Rojo Urbano</span>
+          </button>
+          <button type="button" class="opt-btn" data-val="blue">
+            <span class="skin-swatch" style="background:#2563eb;"></span>
+            <span>Azul Eléctrico</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="config-section">
+        <div class="config-label">Claxon</div>
+        <div class="opt-grid cols-2" id="opt-horn">
+          <button type="button" class="opt-btn selected" data-val="classic">
+            <span>📯 Clásico</span>
+          </button>
+          <button type="button" class="opt-btn" data-val="musical">
+            <span>🎺 Musical</span>
+          </button>
+        </div>
+      </div>
+
+      <button id="btn-start-game" class="primary-cta" type="button">¡ARRANCAR IBAIBUS!</button>
+    </div>
+  </div>
+
+  <!-- MODAL DE FIN DE PARTIDA -->
+  <div id="gameover-overlay" class="full-overlay">
+    <div class="summary-card">
+      <div id="go-title" class="summary-title win">🏆 ¡RUTA COMPLETADA!</div>
+      <div class="final-score-box">
+        <div class="final-score-label">Puntuación Final</div>
+        <div id="go-score" class="final-score-val">0</div>
+        <div id="go-record" class="record-line">🏅 Récord personal: 0 pts</div>
+      </div>
+      <div class="breakdown-list">
+        <div class="breakdown-row"><span>🚏 Paradas completadas</span><strong id="go-stops">0 / 8</strong></div>
+        <div class="breakdown-row pos"><span>👥 Pasajeros transportados</span><strong id="go-pax">0</strong></div>
+        <div class="breakdown-row pos"><span>😊 Comodidad media</span><strong id="go-comfort">100%</strong></div>
+        <div class="breakdown-row pos"><span>🌟 Eventos superados</span><strong id="go-events">0</strong></div>
+        <div class="breakdown-row pos"><span>⏱️ Bono de tiempo restante</span><strong id="go-timebonus">+0 pts</strong></div>
+      </div>
+      <div class="summary-actions">
+        <button id="btn-play-again" class="primary-cta" type="button" style="padding:11px 12px;font-size:14px;">🔄 JUGAR DE NUEVO</button>
+        <button id="btn-go-garage" class="secondary-cta" type="button">🏠 GARAJE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTENEDOR PRINCIPAL -->
+  <div id="game-container">
+
+    <!-- ÁREA DE VISIÓN (CENTRO SUPERIOR COMPLETAMENTE LIBRE) -->
+    <main id="windshield-area">
+      <canvas id="roadCanvas"></canvas>
+
+      <!-- HUD SUPERIOR IZQUIERDO -->
+      <aside class="hud-corner left">
+        <div class="hud-card">
+          <div class="route-header">
+            <span class="brand-badge">IbaiBus</span>
+            <span id="hud-route-prog" class="route-progress">Parada 1/8</span>
+            <span id="zone-badge" class="zone-chip">🏙️ Ciudad</span>
+          </div>
+          <div class="stop-info-row">
+            <span id="hud-stop-name" class="stop-name-text">🚏 PLAZA MAYOR</span>
+            <span id="hud-dist" class="stop-dist-text">1450 m</span>
+          </div>
+          <div class="speed-comfort-row">
+            <span>⚡ <span id="hud-speed" class="val">0</span> km/h</span>
+            <span id="hud-gear-badge" class="gear-badge">D</span>
+            <span class="comfort-wrap" title="Comodidad de los pasajeros">
+              <span id="hud-comfort-icon">😊</span>
+              <span class="comfort-bar-bg"><span id="hud-comfort-fill" class="comfort-bar-fill"></span></span>
+            </span>
+          </div>
+        </div>
+        <div id="event-alert"></div>
+      </aside>
+
+      <!-- HUD SUPERIOR DERECHO -->
+      <aside class="hud-corner right">
+        <div class="hud-card">
+          <div class="stats-row">
+            <span id="hud-timer-pill" class="stat-pill">⏱️ <span id="hud-timer" class="val">01:30</span></span>
+            <span class="stat-pill">⭐ <span id="hud-score" class="val">0</span></span>
+            <span class="stat-pill">👥 <span id="hud-pax" class="val">0</span></span>
+          </div>
+        </div>
+        <div class="quick-btns-row">
+          <button id="btn-cam-toggle" class="mini-btn" type="button" title="Cambiar vista (C o V)">📷 Cabina</button>
+          <button id="btn-gyro-toggle" class="mini-btn active" type="button" title="Giroscopio ON/OFF y calibrar">🎯 Giro</button>
+          <button id="btn-sound-toggle" class="mini-btn active" type="button" title="Sonido ON/OFF">🔊</button>
+          <button id="btn-menu-open" class="mini-btn" type="button" title="Volver al Garaje">🏠</button>
+        </div>
+        <div id="float-feed"></div>
+      </aside>
+
+      <div class="side-mirror left"></div>
+      <div class="side-mirror right"></div>
+
+      <div id="bus-doors-frame">
+        <div class="door-leaf left-leaf"></div>
+        <div class="door-leaf right-leaf"></div>
+      </div>
+    </main>
+
+    <!-- SALPICADERO INFERIOR -->
+    <footer id="dashboard">
+      <!-- PEDAL IZQUIERDO: FRENO -->
+      <div class="pedal-zone">
+        <button id="btn-brake" class="pedal-btn" type="button">
+          <span class="pedal-icon">🛑</span>
+          <span>FRENO</span>
+        </button>
+      </div>
+
+      <!-- CONSOLA CENTRAL -->
+      <div id="center-console">
+        <!-- BOTONERA IZQUIERDA -->
+        <div class="button-bank">
+          <button id="btn-left-ind" class="dash-btn" type="button">
+            <span class="led"></span>
+            <span class="btn-emoji">⬅️</span>
+            <span>Int. Izq</span>
+          </button>
+          <button id="btn-horn" class="dash-btn" type="button">
+            <span class="led"></span>
+            <span class="btn-emoji">📯</span>
+            <span>Claxon</span>
+          </button>
+          <button id="btn-lights" class="dash-btn" type="button">
+            <span class="led"></span>
+            <span class="btn-emoji">💡</span>
+            <span>Luces</span>
+          </button>
+          <button id="btn-wipers" class="dash-btn" type="button">
+            <span class="led"></span>
+            <span class="btn-emoji">🌧️</span>
+            <span>Limpias</span>
+          </button>
+        </div>
+
+        <!-- VOLANTE Y FLECHAS DE RESPALDO -->
+        <div id="wheel-column">
+          <div id="steering-wrapper">
+            <svg id="steering-wheel" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="100" cy="100" r="84" fill="none" stroke="#0f172a" stroke-width="22"/>
+              <circle cx="100" cy="100" r="84" fill="none" stroke="#1e293b" stroke-width="14"/>
+              <path id="wheel-top-mark" d="M 88 17 A 84 84 0 0 1 112 17" fill="none" stroke="#22c55e" stroke-width="14" stroke-linecap="round"/>
+              <path d="M 24 105 L 80 100 L 120 100 L 176 105 L 170 122 L 118 118 L 82 118 L 30 122 Z" fill="#1e293b" stroke="#334155" stroke-width="2"/>
+              <path d="M 86 112 L 114 112 L 110 178 L 90 178 Z" fill="#1e293b" stroke="#334155" stroke-width="2"/>
+              <circle id="wheel-hub-outer" cx="100" cy="100" r="34" fill="#16a34a" stroke="#bbf7d0" stroke-width="4"/>
+              <circle id="wheel-hub-inner" cx="100" cy="100" r="28" fill="#14532d"/>
+              <text id="wheel-logo-txt" x="100" y="97" text-anchor="middle" fill="#4ade80" font-size="13" font-weight="900" font-family="sans-serif">IbaiBus</text>
+              <text x="100" y="112" text-anchor="middle" fill="#dcfce7" font-size="9" font-weight="700" font-family="sans-serif">🚌 IBAI-01</text>
+            </svg>
+          </div>
+          <div class="steer-arrows-row">
+            <button id="arrow-left" class="steer-btn" type="button" aria-label="Girar izquierda">◀ IZQ</button>
+            <button id="arrow-right" class="steer-btn" type="button" aria-label="Girar derecha">DER ▶</button>
+          </div>
+        </div>
+
+        <!-- BOTONERA DERECHA -->
+        <div class="button-bank">
+          <button id="btn-right-ind" class="dash-btn" type="button">
+            <span class="led"></span>
+            <span class="btn-emoji">➡️</span>
+            <span>Int. Der</span>
+          </button>
+          <button id="btn-doors" class="dash-btn" type="button">
+            <span class="led"></span>
+            <span class="btn-emoji">🚪</span>
+            <span id="doors-label">Puertas</span>
+          </button>
+          <button id="btn-reverse" class="dash-btn" type="button" title="Cambiar marcha D / R (Tecla R)">
+            <span class="led"></span>
+            <span class="btn-emoji">🔄</span>
+            <span id="reverse-label">Marcha: D</span>
+          </button>
+          <button id="btn-radio" class="dash-btn" type="button" title="Cambiar emisora de radio (Tecla M)">
+            <span class="led"></span>
+            <span class="btn-emoji">📻</span>
+            <span id="radio-label">Radio: OFF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- PEDAL DERECHO: ACELERADOR -->
+      <div class="pedal-zone">
+        <button id="btn-gas" class="pedal-btn" type="button">
+          <span class="pedal-icon">⚡</span>
+          <span>ACELERAR</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         PALETAS DE COLORES (GARAJE DE SKINS)
+         ===================================================================== */
+      const SKINS = {
+        green:  { name: 'Verde IbaiBus',  main: '#16a34a', bright: '#22c55e', dark: '#14532d', accent: '#4ade80', light: '#bbf7d0' },
+        yellow: { name: 'Escolar',        main: '#eab308', bright: '#facc15', dark: '#713f12', accent: '#fde047', light: '#fef9c3' },
+        red:    { name: 'Rojo Urbano',    main: '#dc2626', bright: '#ef4444', dark: '#7f1d1d', accent: '#f87171', light: '#fecaca' },
+        blue:   { name: 'Azul Eléctrico', main: '#2563eb', bright: '#3b82f6', dark: '#1e3a8a', accent: '#60a5fa', light: '#bfdbfe' }
+      };
+
+      const ROUTE_STOPS = [
+        { name: 'PLAZA MAYOR', zone: 'city' },
+        { name: 'PARQUE CENTRAL', zone: 'country' },
+        { name: 'ESTACIÓN NORTE', zone: 'city' },
+        { name: 'HOSPITAL', zone: 'city' },
+        { name: 'PLAYA DORADA', zone: 'country' },
+        { name: 'UNIVERSIDAD', zone: 'city' },
+        { name: 'PUERTO', zone: 'country' },
+        { name: 'TERMINAL IBAIBUS', zone: 'city' }
+      ];
+      const TOTAL_STOPS = ROUTE_STOPS.length;
+      const PAX_EMOJIS = ['🧑', '👩', '👦', '👧', '👴', '👵', '🧑‍🎓', '👩‍💼'];
+      const RECORD_KEY = 'ibaibus_best_score_v2';
+
+      /* =====================================================================
+         MOTOR DE AUDIO Y RADIO SINTETIZADA (WEB AUDIO API)
+         ===================================================================== */
+      class BusAudio {
+        constructor() {
+          this.ctx = null;
+          this.masterGain = null;
+          this.engineOsc = null;
+          this.engineGain = null;
+          this.hornOsc1 = null;
+          this.hornOsc2 = null;
+          this.hornGain = null;
+          this.sirenOsc = null;
+          this.sirenGain = null;
+          this.initialized = false;
+          this.muted = false;
+
+          // Radio secuenciador en tiempo real
+          this.radioStations = [
+            { name: 'OFF', tempo: 0, wave: 'sine', notes: [] },
+            { name: 'Ibai FM', tempo: 0.22, wave: 'triangle', notes: [261.6, 329.6, 392.0, 523.2, 392.0, 329.6, 293.7, 349.2, 440.0, 392.0, 329.6, 261.6] },
+            { name: 'Relax', tempo: 0.36, wave: 'sine', notes: [220.0, 261.6, 329.6, 392.0, 329.6, 261.6, 196.0, 246.9, 293.7, 329.6] },
+            { name: 'Night', tempo: 0.25, wave: 'sawtooth', notes: [146.8, 174.6, 220.0, 261.6, 220.0, 174.6, 164.8, 196.0, 246.9, 220.0] }
+          ];
+          this.radioIdx = 0;
+          this.radioStep = 0;
+          this.radioTimer = 0;
+          this.musicalHornPlaying = false;
+        }
+
+        init() {
+          try {
+            if (this.initialized) {
+              if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume().catch(function () {});
+              }
+              return;
+            }
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            this.ctx = new AudioCtx();
+
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = this.muted ? 0 : 1;
+            this.masterGain.connect(this.ctx.destination);
+
+            // Motor diésel
+            this.engineOsc = this.ctx.createOscillator();
+            this.engineOsc.type = 'sawtooth';
+            this.engineOsc.frequency.value = 48;
+            const engineFilter = this.ctx.createBiquadFilter();
+            engineFilter.type = 'lowpass';
+            engineFilter.frequency.value = 180;
+            this.engineGain = this.ctx.createGain();
+            this.engineGain.gain.value = 0.035;
+            this.engineOsc.connect(engineFilter);
+            engineFilter.connect(this.engineGain);
+            this.engineGain.connect(this.masterGain);
+            this.engineOsc.start();
+
+            // Claxon clásico
+            this.hornOsc1 = this.ctx.createOscillator();
+            this.hornOsc2 = this.ctx.createOscillator();
+            this.hornOsc1.type = 'sawtooth';
+            this.hornOsc2.type = 'sawtooth';
+            this.hornOsc1.frequency.value = 185;
+            this.hornOsc2.frequency.value = 233;
+            const hornFilter = this.ctx.createBiquadFilter();
+            hornFilter.type = 'lowpass';
+            hornFilter.frequency.value = 780;
+            this.hornGain = this.ctx.createGain();
+            this.hornGain.gain.value = 0;
+            this.hornOsc1.connect(hornFilter);
+            this.hornOsc2.connect(hornFilter);
+            hornFilter.connect(this.hornGain);
+            this.hornGain.connect(this.masterGain);
+            this.hornOsc1.start();
+            this.hornOsc2.start();
+
+            // Sirena de ambulancia
+            this.sirenOsc = this.ctx.createOscillator();
+            this.sirenOsc.type = 'sine';
+            this.sirenOsc.frequency.value = 660;
+            this.sirenGain = this.ctx.createGain();
+            this.sirenGain.gain.value = 0;
+            this.sirenOsc.connect(this.sirenGain);
+            this.sirenGain.connect(this.masterGain);
+            this.sirenOsc.start();
+
+            this.initialized = true;
+          } catch (e) {}
+        }
+
+        setMuted(mute) {
+          this.muted = !!mute;
+          try {
+            if (this.masterGain && this.ctx) {
+              this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 1, this.ctx.currentTime, 0.02);
+            }
+          } catch (e) {}
+        }
+
+        updateEngine(speedKmh) {
+          try {
+            if (!this.initialized || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const absSpd = Math.abs(speedKmh);
+            this.engineOsc.frequency.setTargetAtTime(45 + (absSpd / 95) * 85, now, 0.08);
+            this.engineGain.gain.setTargetAtTime(0.032 + (absSpd / 95) * 0.05, now, 0.08);
+          } catch (e) {}
+        }
+
+        updateSiren(active, timeSec) {
+          try {
+            if (!this.initialized || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            if (!active) {
+              this.sirenGain.gain.setTargetAtTime(0, now, 0.08);
+              return;
+            }
+            const freq = Math.sin(timeSec * 6.5) > 0 ? 780 : 580;
+            this.sirenOsc.frequency.setTargetAtTime(freq, now, 0.04);
+            this.sirenGain.gain.setTargetAtTime(0.085, now, 0.06);
+          } catch (e) {}
+        }
+
+        updateRadio(dt) {
+          try {
+            if (!this.initialized || !this.ctx || this.muted || this.radioIdx === 0) return;
+            const st = this.radioStations[this.radioIdx];
+            this.radioTimer += dt;
+            if (this.radioTimer >= st.tempo) {
+              this.radioTimer = 0;
+              const freq = st.notes[this.radioStep % st.notes.length];
+              this.radioStep++;
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              const filter = this.ctx.createBiquadFilter();
+              filter.type = 'lowpass';
+              filter.frequency.value = st.wave === 'sawtooth' ? 620 : 1200;
+              osc.type = st.wave;
+              osc.frequency.value = freq;
+              const now = this.ctx.currentTime;
+              gain.gain.setValueAtTime(0.032, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + st.tempo * 0.88);
+              osc.connect(filter);
+              filter.connect(gain);
+              gain.connect(this.masterGain);
+              osc.start(now);
+              osc.stop(now + st.tempo * 0.92);
+            }
+          } catch (e) {}
+        }
+
+        cycleRadio() {
+          this.radioIdx = (this.radioIdx + 1) % this.radioStations.length;
+          this.radioStep = 0;
+          this.radioTimer = 0;
+          return this.radioStations[this.radioIdx].name;
+        }
+
+        setHorn(active, musical) {
+          try {
+            if (!this.initialized || !this.ctx) return;
+            if (musical) {
+              this.hornGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
+              if (active && !this.musicalHornPlaying) {
+                this.playMusicalHorn();
+              }
+            } else {
+              this.hornGain.gain.setTargetAtTime(active ? 0.15 : 0, this.ctx.currentTime, 0.02);
+            }
+          } catch (e) {}
+        }
+
+        playMusicalHorn() {
+          try {
+            if (!this.initialized || !this.ctx || this.muted) return;
+            this.musicalHornPlaying = true;
+            const melody = [
+              { f: 392, d: 0.10 }, { f: 392, d: 0.10 }, { f: 392, d: 0.10 },
+              { f: 523.2, d: 0.18 }, { f: 659.2, d: 0.16 },
+              { f: 392, d: 0.10 }, { f: 523.2, d: 0.22 }
+            ];
+            let t = this.ctx.currentTime;
+            melody.forEach((n) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.value = n.f;
+              gain.gain.setValueAtTime(0.13, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + n.d);
+              osc.connect(gain);
+              gain.connect(this.masterGain);
+              osc.start(t);
+              osc.stop(t + n.d + 0.02);
+              t += n.d + 0.02;
+            });
+            setTimeout(() => { this.musicalHornPlaying = false; }, 1150);
+          } catch (e) {
+            this.musicalHornPlaying = false;
+          }
+        }
+
+        playDingDong() {
+          try {
+            if (!this.initialized || !this.ctx || this.muted) return;
+            const now = this.ctx.currentTime;
+            [659.25, 523.25].forEach((freq, idx) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.value = freq;
+              const start = now + idx * 0.24;
+              gain.gain.setValueAtTime(0.14, start);
+              gain.gain.exponentialRampToValueAtTime(0.001, start + 0.42);
+              osc.connect(gain);
+              gain.connect(this.masterGain);
+              osc.start(start);
+              osc.stop(start + 0.45);
+            });
+          } catch (e) {}
+        }
+
+        playAirHiss(duration) {
+          try {
+            if (!this.initialized || !this.ctx || this.muted) return;
+            const dur = duration || 0.4;
+            const bufferSize = Math.floor(this.ctx.sampleRate * dur);
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.45));
+            }
+            const src = this.ctx.createBufferSource();
+            src.buffer = buffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = 1800;
+            const gain = this.ctx.createGain();
+            gain.gain.value = 0.16;
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.masterGain);
+            src.start();
+          } catch (e) {}
+        }
+
+        playClick(high) {
+          try {
+            if (!this.initialized || !this.ctx || this.muted) return;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = high ? 950 : 680;
+            const now = this.ctx.currentTime;
+            gain.gain.setValueAtTime(0.07, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.05);
+          } catch (e) {}
+        }
+
+        playLowTimeTick() {
+          try {
+            if (!this.initialized || !this.ctx || this.muted) return;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = 880;
+            const now = this.ctx.currentTime;
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.1);
+          } catch (e) {}
+        }
+
+        playWiperSwish() {
+          try {
+            if (!this.initialized || !this.ctx || this.muted) return;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            const now = this.ctx.currentTime;
+            osc.frequency.setValueAtTime(140, now);
+            osc.frequency.exponentialRampToValueAtTime(220, now + 0.12);
+            gain.gain.setValueAtTime(0.035, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.15);
+          } catch (e) {}
+        }
+
+        playPassengerChime(step) {
+          try {
+            if (!this.initialized || !this.ctx || this.muted) return;
+            const freqs = [523.25, 659.25, 783.99, 1046.5];
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freqs[(step || 0) % freqs.length];
+            const now = this.ctx.currentTime;
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.26);
+          } catch (e) {}
+        }
+
+        playReverseBeep() {
+          try {
+            if (!this.initialized || !this.ctx || this.muted) return;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.value = 1150;
+            const now = this.ctx.currentTime;
+            gain.gain.setValueAtTime(0.055, now);
+            gain.gain.setValueAtTime(0.055, now + 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.19);
+          } catch (e) {}
+        }
+
+        playCarHorn() {
+          try {
+            if (!this.initialized || !this.ctx || this.muted) return;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.value = 420 + Math.random() * 140;
+            const now = this.ctx.currentTime;
+            gain.gain.setValueAtTime(0.065, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.24);
+          } catch (e) {}
+        }
+
+        playBump() {
+          try {
+            if (!this.initialized || !this.ctx || this.muted) return;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            const now = this.ctx.currentTime;
+            osc.frequency.setValueAtTime(120, now);
+            osc.frequency.exponentialRampToValueAtTime(42, now + 0.2);
+            gain.gain.setValueAtTime(0.19, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.23);
+          } catch (e) {}
+        }
+      }
+
+      const audio = new BusAudio();
+
+      /* =====================================================================
+         ESTADO GLOBAL DEL JUEGO
+         ===================================================================== */
+      const config = {
+        mode: 'timed',    // 'timed' | 'free'
+        route: 'mixed',   // 'urban' | 'mixed' | 'night'
+        skin: 'green',    // 'green' | 'yellow' | 'red' | 'blue'
+        horn: 'classic'   // 'classic' | 'musical'
+      };
+
+      const state = {
+        started: false,
+        gameOver: false,
+        elapsed: 0,
+        cameraMode: 'cabin',
+        zone: 'city',
+        currentStopName: ROUTE_STOPS[0].name,
+
+        // Temporizador y estadísticas
+        timeLeft: 90,
+        lastTickSec: 90,
+        score: 0,
+        totalPassengers: 0,
+        stopsCompleted: 0,
+        eventsCleared: 0,
+        comfort: 100,
+        comfortSamples: 0,
+        comfortSum: 0,
+        protestCooldown: 0,
+
+        // Conducción
+        speed: 0,
+        prevSpeed: 0,
+        maxSpeed: 88,
+        maxReverseSpeed: -25,
+        reverseGear: false,
+        reverseBeepTimer: 0,
+        distance: 0,
+        busX: 0.22,
+        steerInput: 0,
+        wheelAngle: 0,
+        roadCurve: 0,
+        curveTarget: 0,
+        curveTimer: 0,
+        bouncePhase: 0,
+
+        // Física pendular del adorno colgante
+        pendAngle: 0,
+        pendVel: 0,
+
+        // Controles
+        gasPressed: false,
+        brakePressed: false,
+        hornPressed: false,
+        doorsOpen: false,
+        lightsOn: false,
+        wipersOn: false,
+        wiperPhase: 0,
+        lastWiperDir: 1,
+        leftInd: false,
+        rightInd: false,
+        indBlinkOn: false,
+        indTimer: 0,
+
+        // Clima dinámico (Lluvia)
+        isRaining: false,
+        rainTimer: 26,
+        rainOpacity: 0,
+        rainBonusGiven: false,
+        rainDrops: [],
+        glassDrops: [],
+
+        // Giroscopio y controles alternativos
+        gyroEnabled: true,
+        gyroAvailable: false,
+        gyroRaw: 0,
+        gyroOffset: 0,
+        keyLeft: false,
+        keyRight: false,
+        arrowLeft: false,
+        arrowRight: false,
+        dragSteer: null,
+
+        // Paradas y megafonía
+        nextStopDist: 1450,
+        stopIndex: 0,
+        waitingPax: [],
+        stopServiced: false,
+        stopBaseAwarded: false,
+        boardingTimer: 0,
+        stopAnnounced: false,
+        ledFlashTimer: 0,
+
+        // Eventos: Paso de cebra, Semáforo, Tramos especiales, Obras, Ambulancia
+        crosswalk: null,
+        trafficLight: null,
+        specialSection: null,
+        specialOrder: ['bridge', 'tunnel', 'roundabout'],
+        specialIdx: 0,
+        inTunnelNow: false,
+        roadworks: null,
+        ambulance: null,
+        ambulanceCooldown: 32,
+
+        // Tráfico
+        traffic: [],
+        bumpCooldown: 0
+      };
+
+      /* =====================================================================
+         REFERENCIAS DOM
+         ===================================================================== */
+      const startOverlay = document.getElementById('start-overlay');
+      const startBtn = document.getElementById('btn-start-game');
+      const garageRecord = document.getElementById('garage-record');
+      const gameoverOverlay = document.getElementById('gameover-overlay');
+      const playAgainBtn = document.getElementById('btn-play-again');
+      const goGarageBtn = document.getElementById('btn-go-garage');
+
+      const goTitle = document.getElementById('go-title');
+      const goScore = document.getElementById('go-score');
+      const goRecord = document.getElementById('go-record');
+      const goStops = document.getElementById('go-stops');
+      const goPax = document.getElementById('go-pax');
+      const goComfort = document.getElementById('go-comfort');
+      const goEvents = document.getElementById('go-events');
+      const goTimeBonus = document.getElementById('go-timebonus');
+
+      const gameContainer = document.getElementById('game-container');
+      const canvas = document.getElementById('roadCanvas');
+      const ctx = canvas.getContext('2d');
+      const doorsFrame = document.getElementById('bus-doors-frame');
+      const wheelEl = document.getElementById('steering-wheel');
+      const steeringWrapper = document.getElementById('steering-wrapper');
+
+      const hudRouteProg = document.getElementById('hud-route-prog');
+      const zoneBadge = document.getElementById('zone-badge');
+      const hudStopName = document.getElementById('hud-stop-name');
+      const hudDist = document.getElementById('hud-dist');
+      const hudSpeed = document.getElementById('hud-speed');
+      const hudGearBadge = document.getElementById('hud-gear-badge');
+      const hudComfortIcon = document.getElementById('hud-comfort-icon');
+      const hudComfortFill = document.getElementById('hud-comfort-fill');
+      const eventAlert = document.getElementById('event-alert');
+
+      const hudTimerPill = document.getElementById('hud-timer-pill');
+      const hudTimer = document.getElementById('hud-timer');
+      const hudScore = document.getElementById('hud-score');
+      const hudPax = document.getElementById('hud-pax');
+      const floatFeed = document.getElementById('float-feed');
+
+      const btnGas = document.getElementById('btn-gas');
+      const btnBrake = document.getElementById('btn-brake');
+      const btnHorn = document.getElementById('btn-horn');
+      const btnDoors = document.getElementById('btn-doors');
+      const doorsLabel = document.getElementById('doors-label');
+      const btnReverse = document.getElementById('btn-reverse');
+      const reverseLabel = document.getElementById('reverse-label');
+      const btnRadio = document.getElementById('btn-radio');
+      const radioLabel = document.getElementById('radio-label');
+      const btnLeftInd = document.getElementById('btn-left-ind');
+      const btnRightInd = document.getElementById('btn-right-ind');
+      const btnLights = document.getElementById('btn-lights');
+      const btnWipers = document.getElementById('btn-wipers');
+      const btnGyroToggle = document.getElementById('btn-gyro-toggle');
+      const btnCamToggle = document.getElementById('btn-cam-toggle');
+      const btnSoundToggle = document.getElementById('btn-sound-toggle');
+      const btnMenuOpen = document.getElementById('btn-menu-open');
+      const arrowLeft = document.getElementById('arrow-left');
+      const arrowRight = document.getElementById('arrow-right');
+
+      /* =====================================================================
+         APLICAR SKIN DEL GARAJE Y SELECTORES DE INICIO
+         ===================================================================== */
+      function applySkin(skinKey) {
+        const s = SKINS[skinKey] || SKINS.green;
+        const root = document.documentElement.style;
+        root.setProperty('--bus-main', s.main);
+        root.setProperty('--bus-bright', s.bright);
+        root.setProperty('--bus-dark', s.dark);
+        root.setProperty('--bus-accent', s.accent);
+        root.setProperty('--bus-light', s.light);
+
+        const topMark = document.getElementById('wheel-top-mark');
+        const hubOuter = document.getElementById('wheel-hub-outer');
+        const hubInner = document.getElementById('wheel-hub-inner');
+        const logoTxt = document.getElementById('wheel-logo-txt');
+        if (topMark) topMark.setAttribute('stroke', s.bright);
+        if (hubOuter) {
+          hubOuter.setAttribute('fill', s.main);
+          hubOuter.setAttribute('stroke', s.light);
+        }
+        if (hubInner) hubInner.setAttribute('fill', s.dark);
+        if (logoTxt) logoTxt.setAttribute('fill', s.accent);
+      }
+
+      function loadBestScore() {
+        try {
+          return parseInt(localStorage.getItem(RECORD_KEY) || '0', 10) || 0;
+        } catch (e) {
+          return 0;
+        }
+      }
+
+      function refreshGarageRecord() {
+        garageRecord.textContent = '🏅 Récord: ' + loadBestScore() + ' pts';
+      }
+
+      function bindOptionGroup(groupId, onSelect) {
+        const group = document.getElementById(groupId);
+        if (!group) return;
+        const btns = group.querySelectorAll('.opt-btn');
+        btns.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            btns.forEach(function (b) { b.classList.remove('selected'); });
+            btn.classList.add('selected');
+            onSelect(btn.getAttribute('data-val'));
+          });
+        });
+      }
+
+      bindOptionGroup('opt-mode', function (v) { config.mode = v; });
+      bindOptionGroup('opt-route', function (v) { config.route = v; });
+      bindOptionGroup('opt-skin', function (v) { config.skin = v; applySkin(v); });
+      bindOptionGroup('opt-horn', function (v) { config.horn = v; });
+
+      /* =====================================================================
+         REDIMENSIONADO RESPONSIVE DEL CANVAS
+         ===================================================================== */
+      function resizeCanvas() {
+        try {
+          const parent = canvas.parentElement;
+          if (!parent) return;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const w = parent.clientWidth;
+          const h = parent.clientHeight;
+          if (w > 0 && h > 0) {
+            canvas.width = Math.floor(w * dpr);
+            canvas.height = Math.floor(h * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          }
+        } catch (e) {}
+      }
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('orientationchange', function () { setTimeout(resizeCanvas, 150); });
+
+      /* =====================================================================
+         GIROSCOPIO (PROTEGIDO Y NO BLOQUEANTE)
+         ===================================================================== */
+      function handleOrientation(e) {
+        try {
+          if (e.beta === null && e.gamma === null) return;
+          state.gyroAvailable = true;
+          const angle = (screen.orientation && typeof screen.orientation.angle === 'number')
+            ? screen.orientation.angle
+            : (typeof window.orientation === 'number' ? window.orientation : 0);
+
+          let tilt = 0;
+          if (angle === 90) tilt = e.beta || 0;
+          else if (angle === -90 || angle === 270) tilt = -(e.beta || 0);
+          else tilt = e.gamma || 0;
+
+          state.gyroRaw = tilt;
+        } catch (err) {}
+      }
+
+      function initGyroSafely() {
+        try {
+          if (typeof DeviceOrientationEvent === 'undefined') return;
+          if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+            DeviceOrientationEvent.requestPermission()
+              .then(function (res) {
+                if (res === 'granted') {
+                  window.addEventListener('deviceorientation', handleOrientation);
+                }
+              })
+              .catch(function () {});
+          } else {
+            window.addEventListener('deviceorientation', handleOrientation);
+          }
+        } catch (e) {}
+      }
+
+      function updateGyroUI() {
+        btnGyroToggle.classList.toggle('active', state.gyroEnabled);
+        btnGyroToggle.textContent = state.gyroEnabled ? '🎯 Giro' : '🎯 OFF';
+      }
+
+      /* =====================================================================
+         FEEDBACK, RECOMPENSAS, COMODIDAD Y FIN DE PARTIDA
+         ===================================================================== */
+      function formatClock(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+      }
+
+      function pushFloatFeedback(text, isGood) {
+        try {
+          const pill = document.createElement('div');
+          pill.className = 'float-pill ' + (isGood ? 'good' : 'bad');
+          pill.textContent = text;
+          floatFeed.appendChild(pill);
+          while (floatFeed.children.length > 3) {
+            floatFeed.removeChild(floatFeed.firstChild);
+          }
+          setTimeout(function () {
+            if (pill.parentNode) pill.parentNode.removeChild(pill);
+          }, 2250);
+        } catch (e) {}
+      }
+
+      function applyReward(points, seconds, label) {
+        state.score = Math.max(0, state.score + points);
+        const parts = [];
+        if (points !== 0) parts.push((points > 0 ? '+' : '') + points + ' pts');
+        if (config.mode === 'timed' && seconds !== 0) {
+          state.timeLeft = Math.max(0, state.timeLeft + seconds);
+          parts.push((seconds > 0 ? '+' : '') + seconds + 's');
+        }
+        const msg = (label ? label + ' ' : '') + parts.join(' / ');
+        pushFloatFeedback(msg, points >= 0 && seconds >= 0);
+      }
+
+      function adjustComfort(delta, protestMsg) {
+        state.comfort = Math.max(0, Math.min(100, state.comfort + delta));
+        if (delta < 0 && protestMsg && state.protestCooldown <= 0) {
+          state.protestCooldown = 2.4;
+          pushFloatFeedback(protestMsg, false);
+        }
+      }
+
+      function setEventAlert(text, type) {
+        if (!text) {
+          eventAlert.className = '';
+          eventAlert.textContent = '';
+          return;
+        }
+        eventAlert.textContent = text;
+        eventAlert.className = 'show ' + (type || '');
+      }
+
+      function endGame(won) {
+        if (state.gameOver) return;
+        state.gameOver = true;
+        state.gasPressed = false;
+        state.brakePressed = false;
+        state.hornPressed = false;
+        audio.setHorn(false, false);
+        audio.updateEngine(0);
+        audio.updateSiren(false, 0);
+
+        const timeBonus = (won && config.mode === 'timed') ? Math.floor(state.timeLeft) * 10 : 0;
+        state.score += timeBonus;
+
+        let best = loadBestScore();
+        if (state.score > best) {
+          best = state.score;
+          try { localStorage.setItem(RECORD_KEY, String(best)); } catch (e) {}
+        }
+
+        const avgComfort = state.comfortSamples > 0
+          ? Math.round(state.comfortSum / state.comfortSamples)
+          : Math.round(state.comfort);
+
+        goTitle.textContent = won ? '🏆 ¡RUTA COMPLETADA!' : '⏰ ¡TIEMPO AGOTADO!';
+        goTitle.className = 'summary-title ' + (won ? 'win' : 'lose');
+        goScore.textContent = state.score + ' pts';
+        goRecord.textContent = '🏅 Récord personal: ' + best + ' pts';
+        goStops.textContent = state.stopsCompleted + ' / ' + TOTAL_STOPS;
+        goPax.textContent = String(state.totalPassengers);
+        goComfort.textContent = avgComfort + '%';
+        goEvents.textContent = String(state.eventsCleared);
+        goTimeBonus.textContent = '+' + timeBonus + ' pts';
+
+        gameoverOverlay.classList.add('open');
+        if (won) {
+          audio.playPassengerChime(0);
+          setTimeout(function () { audio.playPassengerChime(2); }, 180);
+          setTimeout(function () { audio.playPassengerChime(3); }, 360);
+        } else {
+          audio.playBump();
+        }
+      }
+
+      /* =====================================================================
+         GENERACIÓN DE PARADAS, TRÁFICO Y EVENTOS
+         ===================================================================== */
+      function getStopDistanceDelta() {
+        if (config.route === 'urban') return 1050 + Math.floor(Math.random() * 280);
+        if (config.route === 'night') return 1450 + Math.floor(Math.random() * 450);
+        return 1400 + Math.floor(Math.random() * 480);
+      }
+
+      function setupCurrentStop() {
+        const stopObj = ROUTE_STOPS[state.stopIndex % TOTAL_STOPS];
+        state.currentStopName = stopObj.name;
+        state.zone = config.route === 'urban' ? 'city' : stopObj.zone;
+
+        hudRouteProg.textContent = config.mode === 'timed'
+          ? ('Parada ' + (state.stopIndex + 1) + '/' + TOTAL_STOPS)
+          : ('Parada #' + (state.stopIndex + 1));
+        zoneBadge.textContent = state.zone === 'city' ? '🏙️ Ciudad' : '🌳 Campo';
+        hudStopName.textContent = '🚏 ' + state.currentStopName;
+
+        const count = 2 + Math.floor(Math.random() * 4);
+        state.waitingPax = [];
+        for (let i = 0; i < count; i++) {
+          state.waitingPax.push({
+            emoji: PAX_EMOJIS[Math.floor(Math.random() * PAX_EMOJIS.length)],
+            offset: i * 16
+          });
+        }
+        state.stopServiced = false;
+        state.stopBaseAwarded = false;
+        state.stopAnnounced = false;
+        state.boardingTimer = 0;
+      }
+
+      function spawnSpecialSection(startZ) {
+        const type = state.specialOrder[state.specialIdx % state.specialOrder.length];
+        state.specialIdx++;
+        let length = 420;
+        if (type === 'tunnel') length = 360 + Math.floor(Math.random() * 140);
+        else if (type === 'bridge') length = 400 + Math.floor(Math.random() * 160);
+        else if (type === 'roundabout') length = 260;
+
+        if (Math.abs(startZ - state.nextStopDist) < 160 || Math.abs((startZ + length) - state.nextStopDist) < 140) {
+          startZ = state.nextStopDist + 160;
+        }
+        state.specialSection = {
+          type: type,
+          startZ: startZ,
+          endZ: startZ + length,
+          bonusGiven: false,
+          stayedOnRoad: true,
+          lightsBonusGiven: false
+        };
+      }
+
+      function spawnRoadworks(startZ) {
+        if (Math.abs(startZ - state.nextStopDist) < 150) return;
+        if (state.specialSection && startZ > state.specialSection.startZ - 100 && startZ < state.specialSection.endZ + 100) return;
+        state.roadworks = {
+          startZ: startZ,
+          endZ: startZ + 110,
+          laneSide: Math.random() < 0.5 ? -1 : 1, // -1 izq, 1 der
+          hit: false,
+          resolved: false
+        };
+      }
+
+      function spawnTrafficLight(worldZ) {
+        if (Math.abs(worldZ - state.nextStopDist) < 130) return;
+        if (state.specialSection && worldZ > state.specialSection.startZ - 90 && worldZ < state.specialSection.endZ + 90) return;
+        const phases = ['green', 'amber', 'red'];
+        const phase = phases[Math.floor(Math.random() * phases.length)];
+        state.trafficLight = {
+          z: worldZ,
+          phase: phase,
+          timer: phase === 'amber' ? 2.0 : (3.5 + Math.random() * 3.0),
+          resolved: false,
+          waitedAtRed: false
+        };
+      }
+
+      function spawnTrafficVehicle(zDist) {
+        const oncoming = Math.random() < 0.44;
+        const lane = oncoming
+          ? (-0.52 + (Math.random() - 0.5) * 0.14)
+          : (0.28 + (Math.random() - 0.5) * 0.22);
+
+        const r = Math.random();
+        let type = 'car';
+        if (r < 0.30) type = 'moto';
+        else if (r < 0.46) type = 'taxi';
+        else if (r < 0.64) type = 'van';
+
+        const carColors = ['#ef4444', '#3b82f6', '#f97316', '#e2e8f0', '#a855f7', '#06b6d4'];
+        const motoColors = ['#dc2626', '#2563eb', '#16a34a', '#f59e0b', '#111827'];
+        const color = type === 'taxi'
+          ? '#facc15'
+          : (type === 'moto'
+            ? motoColors[Math.floor(Math.random() * motoColors.length)]
+            : carColors[Math.floor(Math.random() * carColors.length)]);
+
+        const speedMult = config.route === 'night' ? 1.15 : 1.0;
+        const baseSpeed = (type === 'moto'
+          ? (50 + Math.random() * 20)
+          : (type === 'van' ? (32 + Math.random() * 14) : (38 + Math.random() * 18))) * speedMult;
+
+        state.traffic.push({
+          z: zDist,
+          x: lane,
+          speed: oncoming ? -baseSpeed : baseSpeed,
+          oncoming: oncoming,
+          type: type,
+          color: color,
+          honkReacted: false
+        });
+      }
+
+      function spawnCrosswalk(worldZ) {
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const count = 2 + Math.floor(Math.random() * 2);
+        const shirtColors = ['#ef4444', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6', '#14b8a6'];
+        const peds = [];
+        for (let i = 0; i < count; i++) {
+          peds.push({
+            x: dir === 1 ? (-0.78 - i * 0.16) : (0.78 + i * 0.16),
+            dir: dir,
+            speed: 0.28 + Math.random() * 0.08,
+            shirt: shirtColors[Math.floor(Math.random() * shirtColors.length)],
+            phase: Math.random() * Math.PI * 2,
+            scared: false,
+            done: false
+          });
+        }
+        state.crosswalk = { z: worldZ, peds: peds, active: false, resolved: false, yielded: false };
+      }
+
+      function resetGameWorld() {
+        applySkin(config.skin);
+        state.gameOver = false;
+        state.elapsed = 0;
+        state.timeLeft = 90;
+        state.lastTickSec = 90;
+        state.score = 0;
+        state.totalPassengers = 0;
+        state.stopsCompleted = 0;
+        state.eventsCleared = 0;
+        state.comfort = 100;
+        state.comfortSamples = 0;
+        state.comfortSum = 0;
+        state.protestCooldown = 0;
+
+        state.speed = 0;
+        state.prevSpeed = 0;
+        state.maxSpeed = config.route === 'night' ? 96 : 86;
+        state.reverseGear = false;
+        state.reverseBeepTimer = 0;
+        state.distance = 0;
+        state.busX = 0.22;
+        state.steerInput = 0;
+        state.wheelAngle = 0;
+        state.roadCurve = 0;
+        state.curveTarget = 0;
+        state.curveTimer = 0;
+        state.bouncePhase = 0;
+        state.pendAngle = 0;
+        state.pendVel = 0;
+
+        state.gasPressed = false;
+        state.brakePressed = false;
+        state.hornPressed = false;
+        state.doorsOpen = false;
+        state.lightsOn = config.route === 'night';
+        state.wipersOn = false;
+        state.leftInd = false;
+        state.rightInd = false;
+        state.indBlinkOn = false;
+        state.bumpCooldown = 0;
+        state.inTunnelNow = false;
+
+        state.isRaining = false;
+        state.rainTimer = 24 + Math.random() * 18;
+        state.rainOpacity = 0;
+        state.rainBonusGiven = false;
+        state.glassDrops = [];
+
+        // UI limpia
+        doorsFrame.classList.remove('open');
+        btnDoors.classList.remove('doors-open');
+        doorsLabel.textContent = 'Puertas';
+        btnReverse.classList.remove('reverse-on');
+        reverseLabel.textContent = 'Marcha: D';
+        hudGearBadge.textContent = 'D';
+        hudGearBadge.classList.remove('gear-r');
+        btnLights.classList.toggle('lights-on', state.lightsOn);
+        btnWipers.classList.remove('active');
+        btnLeftInd.classList.remove('blink-on');
+        btnRightInd.classList.remove('blink-on');
+        hudTimerPill.classList.remove('low-time');
+        hudTimerPill.classList.toggle('free-mode', config.mode === 'free');
+        floatFeed.innerHTML = '';
+        setEventAlert('', '');
+
+        state.stopIndex = 0;
+        state.nextStopDist = getStopDistanceDelta();
+        setupCurrentStop();
+
+        state.traffic = [];
+        const initCars = config.route === 'night' ? 5 : 4;
+        for (let i = 0; i < initCars; i++) {
+          spawnTrafficVehicle(90 + i * 70);
+        }
+
+        state.specialIdx = 0;
+        state.specialSection = null;
+        spawnSpecialSection(420);
+
+        state.roadworks = null;
+        spawnRoadworks(260);
+
+        state.ambulance = null;
+        state.ambulanceCooldown = 28 + Math.random() * 18;
+        audio.updateSiren(false, 0);
+
+        state.trafficLight = null;
+        if (state.zone === 'city') spawnTrafficLight(210);
+
+        state.crosswalk = null;
+        if (state.zone === 'city') spawnCrosswalk(330);
+
+        state.rainDrops = [];
+        for (let i = 0; i < 55; i++) {
+          state.rainDrops.push({
+            x: Math.random(),
+            y: Math.random(),
+            speed: 0.75 + Math.random() * 0.65,
+            len: 10 + Math.random() * 14
+          });
+        }
+
+        hudTimer.textContent = config.mode === 'free' ? 'LIBRE' : formatClock(state.timeLeft);
+        hudScore.textContent = '0';
+        hudPax.textContent = '0';
+        hudSpeed.textContent = '0';
+        hudDist.textContent = Math.round(state.nextStopDist) + ' m';
+        updateComfortUI();
+      }
+
+      function updateComfortUI() {
+        hudComfortFill.style.width = Math.round(state.comfort) + '%';
+        if (state.comfort >= 70) {
+          hudComfortIcon.textContent = '😊';
+          hudComfortFill.style.backgroundColor = '#22c55e';
+        } else if (state.comfort >= 38) {
+          hudComfortIcon.textContent = '😐';
+          hudComfortFill.style.backgroundColor = '#facc15';
+        } else {
+          hudComfortIcon.textContent = '😠';
+          hudComfortFill.style.backgroundColor = '#ef4444';
+        }
+      }
+
+      /* =====================================================================
+         ACCIONES DEL SALPICADERO Y BOTONES RÁPIDOS
+         ===================================================================== */
+      function toggleCamera() {
+        state.cameraMode = state.cameraMode === 'cabin' ? 'exterior' : 'cabin';
+        gameContainer.classList.toggle('exterior-mode', state.cameraMode === 'exterior');
+        btnCamToggle.textContent = state.cameraMode === 'cabin' ? '📷 Cabina' : '📷 Exterior';
+        audio.playClick(true);
+        requestAnimationFrame(resizeCanvas);
+      }
+
+      function toggleDoors() {
+        if (state.gameOver) return;
+        if (Math.abs(state.speed) > 6 && !state.doorsOpen) {
+          pushFloatFeedback('¡Frena para abrir puertas!', false);
+          return;
+        }
+        state.doorsOpen = !state.doorsOpen;
+        doorsFrame.classList.toggle('open', state.doorsOpen);
+        btnDoors.classList.toggle('doors-open', state.doorsOpen);
+        doorsLabel.textContent = state.doorsOpen ? 'Cerrar' : 'Puertas';
+        audio.playAirHiss(0.45);
+      }
+
+      function toggleLights() {
+        state.lightsOn = !state.lightsOn;
+        btnLights.classList.toggle('lights-on', state.lightsOn);
+        audio.playClick(true);
+      }
+
+      function toggleWipers() {
+        state.wipersOn = !state.wipersOn;
+        btnWipers.classList.toggle('active', state.wipersOn);
+        audio.playClick(true);
+      }
+
+      function toggleReverse() {
+        if (state.gameOver) return;
+        if (Math.abs(state.speed) > 12) {
+          pushFloatFeedback('Frena para cambiar D / R', false);
+          return;
+        }
+        state.reverseGear = !state.reverseGear;
+        btnReverse.classList.toggle('reverse-on', state.reverseGear);
+        reverseLabel.textContent = state.reverseGear ? 'Marcha: R' : 'Marcha: D';
+        hudGearBadge.textContent = state.reverseGear ? 'R' : 'D';
+        hudGearBadge.classList.toggle('gear-r', state.reverseGear);
+        state.reverseBeepTimer = 0;
+        audio.playClick(true);
+        if (state.reverseGear) audio.playReverseBeep();
+      }
+
+      function toggleRadio() {
+        const station = audio.cycleRadio();
+        radioLabel.textContent = station === 'OFF' ? 'Radio: OFF' : ('📻 ' + station);
+        btnRadio.classList.toggle('radio-on', station !== 'OFF');
+        audio.playClick(true);
+      }
+
+      function toggleIndicator(side) {
+        if (side === 'left') {
+          state.leftInd = !state.leftInd;
+          if (state.leftInd) state.rightInd = false;
+        } else {
+          state.rightInd = !state.rightInd;
+          if (state.rightInd) state.leftInd = false;
+        }
+        state.indTimer = 0;
+        state.indBlinkOn = state.leftInd || state.rightInd;
+        updateIndicatorLEDs();
+        audio.playClick(true);
+      }
+
+      function updateIndicatorLEDs() {
+        btnLeftInd.classList.toggle('blink-on', state.leftInd && state.indBlinkOn);
+        btnRightInd.classList.toggle('blink-on', state.rightInd && state.indBlinkOn);
+      }
+
+      function openGarageMenu() {
+        state.started = false;
+        state.gameOver = false;
+        state.gasPressed = false;
+        state.brakePressed = false;
+        state.hornPressed = false;
+        audio.setHorn(false, false);
+        audio.updateEngine(0);
+        audio.updateSiren(false, 0);
+        gameoverOverlay.classList.remove('open');
+        refreshGarageRecord();
+        startOverlay.style.display = 'flex';
+      }
+
+      /* =====================================================================
+         EVENTOS MULTITOUCH (CON POINTERID), RATÓN Y TECLADO
+         ===================================================================== */
+      function bindHoldButton(el, onStart, onEnd) {
+        const activePointers = new Set();
+        const start = function (e) {
+          if (e && e.cancelable) e.preventDefault();
+          if (e && typeof e.pointerId === 'number') {
+            activePointers.add(e.pointerId);
+            try { el.setPointerCapture(e.pointerId); } catch (err) {}
+          }
+          el.classList.add('pressed');
+          onStart();
+        };
+        const end = function (e) {
+          if (e && e.cancelable) e.preventDefault();
+          if (e && typeof e.pointerId === 'number') {
+            activePointers.delete(e.pointerId);
+            if (activePointers.size > 0) return;
+          }
+          el.classList.remove('pressed');
+          onEnd();
+        };
+        el.addEventListener('pointerdown', start);
+        el.addEventListener('pointerup', end);
+        el.addEventListener('pointercancel', end);
+      }
+
+      bindHoldButton(btnGas, function () { if (!state.gameOver) state.gasPressed = true; }, function () { state.gasPressed = false; });
+      bindHoldButton(btnBrake, function () {
+        if (!state.brakePressed && Math.abs(state.speed) > 15) audio.playAirHiss(0.2);
+        state.brakePressed = true;
+      }, function () { state.brakePressed = false; });
+      bindHoldButton(btnHorn, function () {
+        if (state.gameOver) return;
+        state.hornPressed = true;
+        btnHorn.classList.add('active');
+        audio.setHorn(true, config.horn === 'musical');
+      }, function () {
+        state.hornPressed = false;
+        btnHorn.classList.remove('active');
+        audio.setHorn(false, config.horn === 'musical');
+      });
+      bindHoldButton(arrowLeft, function () { state.arrowLeft = true; }, function () { state.arrowLeft = false; });
+      bindHoldButton(arrowRight, function () { state.arrowRight = true; }, function () { state.arrowRight = false; });
+
+      btnCamToggle.addEventListener('click', toggleCamera);
+      btnDoors.addEventListener('click', toggleDoors);
+      btnReverse.addEventListener('click', toggleReverse);
+      btnRadio.addEventListener('click', toggleRadio);
+      btnLights.addEventListener('click', toggleLights);
+      btnWipers.addEventListener('click', toggleWipers);
+      btnLeftInd.addEventListener('click', function () { toggleIndicator('left'); });
+      btnRightInd.addEventListener('click', function () { toggleIndicator('right'); });
+      btnMenuOpen.addEventListener('click', openGarageMenu);
+
+      btnGyroToggle.addEventListener('click', function () {
+        state.gyroEnabled = !state.gyroEnabled;
+        if (state.gyroEnabled) {
+          initGyroSafely();
+          state.gyroOffset = state.gyroRaw;
+        }
+        updateGyroUI();
+        audio.playClick(true);
+      });
+
+      btnSoundToggle.addEventListener('click', function () {
+        audio.setMuted(!audio.muted);
+        btnSoundToggle.textContent = audio.muted ? '🔇' : '🔊';
+        btnSoundToggle.classList.toggle('active', !audio.muted);
+        if (!audio.muted) audio.playClick(true);
+      });
+
+      // Arrastre directo sobre el volante
+      let wheelDragId = null;
+      let wheelStartX = 0;
+      steeringWrapper.addEventListener('pointerdown', function (e) {
+        wheelDragId = e.pointerId;
+        wheelStartX = e.clientX;
+        state.dragSteer = 0;
+        try { steeringWrapper.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      steeringWrapper.addEventListener('pointermove', function (e) {
+        if (e.pointerId !== wheelDragId) return;
+        state.dragSteer = Math.max(-1, Math.min(1, (e.clientX - wheelStartX) / 65));
+      });
+      const endWheelDrag = function (e) {
+        if (e.pointerId !== wheelDragId) return;
+        wheelDragId = null;
+        state.dragSteer = null;
+      };
+      steeringWrapper.addEventListener('pointerup', endWheelDrag);
+      steeringWrapper.addEventListener('pointercancel', endWheelDrag);
+
+      // Teclado
+      window.addEventListener('keydown', function (e) {
+        if (!state.started || state.gameOver) return;
+        const k = e.key.toLowerCase();
+        if (e.key === 'ArrowUp') { state.gasPressed = true; btnGas.classList.add('pressed'); }
+        if (k === 's' || e.key === 'ArrowDown' || e.code === 'Space') {
+          if (e.code === 'Space') e.preventDefault();
+          state.brakePressed = true;
+          btnBrake.classList.add('pressed');
+        }
+        if (k === 'a' || e.key === 'ArrowLeft') state.keyLeft = true;
+        if (k === 'd' || e.key === 'ArrowRight') state.keyRight = true;
+        if (k === 'h') {
+          state.hornPressed = true;
+          btnHorn.classList.add('active');
+          audio.setHorn(true, config.horn === 'musical');
+        }
+        if (k === 'p' && !e.repeat) toggleDoors();
+        if ((k === 'c' || k === 'v') && !e.repeat) toggleCamera();
+        if (k === 'l' && !e.repeat) toggleLights();
+        if (k === 'q' && !e.repeat) toggleIndicator('left');
+        if (k === 'e' && !e.repeat) toggleIndicator('right');
+        if (k === 'r' && !e.repeat) toggleReverse();
+        if (k === 'w' && !e.repeat) toggleWipers();
+        if (k === 'm' && !e.repeat) toggleRadio();
+      });
+
+      window.addEventListener('keyup', function (e) {
+        const k = e.key.toLowerCase();
+        if (e.key === 'ArrowUp') { state.gasPressed = false; btnGas.classList.remove('pressed'); }
+        if (k === 's' || e.key === 'ArrowDown' || e.code === 'Space') {
+          state.brakePressed = false;
+          btnBrake.classList.remove('pressed');
+        }
+        if (k === 'a' || e.key === 'ArrowLeft') state.keyLeft = false;
+        if (k === 'd' || e.key === 'ArrowRight') state.keyRight = false;
+        if (k === 'h') {
+          state.hornPressed = false;
+          btnHorn.classList.remove('active');
+          audio.setHorn(false, config.horn === 'musical');
+        }
+      });
+
+      /* =====================================================================
+         ARRANQUE INSTANTÁNEO Y SÍNCRONO (SIN BLOQUEOS)
+         ===================================================================== */
+      function startGame(e) {
+        if (e && e.cancelable) e.preventDefault();
+        if (state.started) return;
+
+        // Ocultar pantalla de inicio de forma inmediata y síncrona
+        startOverlay.style.display = 'none';
+        gameoverOverlay.classList.remove('open');
+        state.started = true;
+        resetGameWorld();
+
+        try { audio.init(); } catch (err) {}
+        try { initGyroSafely(); } catch (err) {}
+        try { resizeCanvas(); } catch (err) {}
+        try { updateGyroUI(); } catch (err) {}
+        try { audio.playPassengerChime(0); } catch (err) {}
+      }
+
+      function restartGame(e) {
+        if (e && e.cancelable) e.preventDefault();
+        gameoverOverlay.classList.remove('open');
+        state.started = true;
+        resetGameWorld();
+        try { audio.init(); } catch (err) {}
+        try { audio.playPassengerChime(0); } catch (err) {}
+      }
+
+      startBtn.addEventListener('click', startGame);
+      startBtn.addEventListener('pointerdown', startGame);
+      startBtn.addEventListener('touchstart', startGame, { passive: false });
+
+      playAgainBtn.addEventListener('click', restartGame);
+      playAgainBtn.addEventListener('pointerdown', restartGame);
+      goGarageBtn.addEventListener('click', openGarageMenu);
+
+      /* =====================================================================
+         LÓGICA DE ACTUALIZACIÓN
+         ===================================================================== */
+      function advanceToNextStop() {
+        state.stopIndex++;
+        if (config.mode === 'timed' && state.stopIndex >= TOTAL_STOPS) {
+          endGame(true);
+          return;
+        }
+        state.nextStopDist = state.distance + getStopDistanceDelta();
+        setupCurrentStop();
+      }
+
+      function update(dt) {
+        state.elapsed += dt;
+
+        // Fondo vivo detrás del menú de inicio
+        if (!state.started) {
+          state.distance += 15 * dt;
+          state.roadCurve = Math.sin(state.distance * 0.014) * 0.35;
+          return;
+        }
+        if (state.gameOver) return;
+
+        // Radio en tiempo real
+        audio.updateRadio(dt);
+
+        // 0. Temporizador (solo en Contrarreloj)
+        if (config.mode === 'timed') {
+          state.timeLeft -= dt;
+          const ceilSec = Math.ceil(state.timeLeft);
+          if (state.timeLeft <= 15 && state.timeLeft > 0) {
+            hudTimerPill.classList.add('low-time');
+            if (ceilSec < state.lastTickSec) {
+              state.lastTickSec = ceilSec;
+              audio.playLowTimeTick();
+            }
+          } else {
+            hudTimerPill.classList.remove('low-time');
+            state.lastTickSec = ceilSec;
+          }
+          if (state.timeLeft <= 0) {
+            state.timeLeft = 0;
+            hudTimer.textContent = '00:00';
+            endGame(false);
+            return;
+          }
+        }
+
+        // 1. Intermitentes
+        if (state.leftInd || state.rightInd) {
+          state.indTimer += dt;
+          if (state.indTimer >= 0.45) {
+            state.indTimer = 0;
+            state.indBlinkOn = !state.indBlinkOn;
+            updateIndicatorLEDs();
+            audio.playClick(state.indBlinkOn);
+          }
+        }
+
+        // 2. Clima dinámico (Lluvia) y Limpiaparabrisas
+        state.rainTimer -= dt;
+        if (state.rainTimer <= 0) {
+          state.isRaining = !state.isRaining;
+          state.rainTimer = state.isRaining ? (22 + Math.random() * 14) : (26 + Math.random() * 20);
+          state.rainBonusGiven = false;
+        }
+
+        if (state.isRaining) {
+          if (!state.wipersOn) {
+            state.rainOpacity = Math.min(0.65, state.rainOpacity + dt * 0.08);
+            if (state.glassDrops.length < 40 && Math.random() < dt * 8) {
+              state.glassDrops.push({ x: Math.random(), y: Math.random() * 0.88, r: 2.5 + Math.random() * 4.5 });
+            }
+          } else {
+            state.rainOpacity = Math.max(0, state.rainOpacity - dt * 0.5);
+            if (!state.rainBonusGiven) {
+              state.rainBonusGiven = true;
+              state.eventsCleared++;
+              audio.playPassengerChime(2);
+              applyReward(30, 5, '🌧️ ¡Buena visibilidad!');
+            }
+          }
+        } else {
+          state.rainOpacity = Math.max(0, state.rainOpacity - dt * 0.25);
+          if (state.glassDrops.length > 0 && Math.random() < dt * 6) state.glassDrops.pop();
+        }
+
+        if (state.wipersOn) {
+          state.wiperPhase += dt * 4.0;
+          const dir = Math.cos(state.wiperPhase) >= 0 ? 1 : -1;
+          if (dir !== state.lastWiperDir) {
+            state.lastWiperDir = dir;
+            audio.playWiperSwish();
+            state.glassDrops.splice(0, Math.min(8, state.glassDrops.length));
+          }
+        }
+
+        if (state.isRaining || state.wipersOn) {
+          for (let i = 0; i < state.rainDrops.length; i++) {
+            const drop = state.rainDrops[i];
+            drop.y += drop.speed * dt;
+            drop.x -= 0.14 * dt;
+            if (drop.y > 1) { drop.y = -0.05; drop.x = Math.random(); }
+            if (drop.x < 0) drop.x = 1;
+          }
+        }
+
+        // 3. Dirección y Física pendular del adorno colgante
+        let targetSteer = 0;
+        if (state.keyLeft || state.arrowLeft) targetSteer = -1;
+        else if (state.keyRight || state.arrowRight) targetSteer = 1;
+        else if (state.dragSteer !== null) targetSteer = state.dragSteer;
+        else if (state.gyroEnabled && state.gyroAvailable) {
+          const rel = state.gyroRaw - state.gyroOffset;
+          targetSteer = Math.max(-1, Math.min(1, rel / 26));
+        }
+        state.steerInput += (targetSteer - state.steerInput) * Math.min(1, dt * 10);
+        state.wheelAngle = state.steerInput * 115;
+        if (wheelEl) {
+          wheelEl.style.transform = 'rotate(' + state.wheelAngle.toFixed(1) + 'deg)';
+        }
+
+        // Péndulo del adorno (aceleración lateral + gravedad + amortiguación)
+        const lateralForce = -(state.steerInput * 0.85 + state.roadCurve * 0.45) * Math.min(1, Math.abs(state.speed) / 35 + 0.25);
+        const pendAcc = -16 * Math.sin(state.pendAngle) + lateralForce * 9 - state.pendVel * 2.4;
+        state.pendVel += pendAcc * dt;
+        state.pendAngle = Math.max(-0.75, Math.min(0.75, state.pendAngle + state.pendVel * dt));
+
+        // 4. Física de velocidad, freno, marcha atrás y comodidad
+        state.prevSpeed = state.speed;
+        const offRoad = Math.abs(state.busX) > 0.78;
+        if (state.doorsOpen) {
+          if (state.speed > 0) state.speed = Math.max(0, state.speed - 45 * dt);
+          else if (state.speed < 0) state.speed = Math.min(0, state.speed + 45 * dt);
+        } else if (state.brakePressed) {
+          if (state.speed > 0) state.speed = Math.max(0, state.speed - 58 * dt);
+          else if (state.speed < 0) state.speed = Math.min(0, state.speed + 58 * dt);
+        } else if (state.gasPressed) {
+          if (state.reverseGear) {
+            state.speed = Math.max(state.maxReverseSpeed, state.speed - 28 * dt);
+          } else {
+            const top = offRoad ? 42 : state.maxSpeed;
+            state.speed = Math.min(top, state.speed + 35 * dt);
+          }
+        } else {
+          const drag = offRoad ? 24 : 11;
+          if (state.speed > 0) state.speed = Math.max(0, state.speed - drag * dt);
+          else if (state.speed < 0) state.speed = Math.min(0, state.speed + drag * dt);
+        }
+
+        // Comodidad de pasajeros
+        if (state.protestCooldown > 0) state.protestCooldown -= dt;
+        const decel = (state.prevSpeed - state.speed) / Math.max(0.016, dt);
+        if (state.brakePressed && state.prevSpeed > 45 && decel > 52) {
+          adjustComfort(-16 * dt, '😠 ¡Frenazo brusco!');
+        } else if (offRoad && Math.abs(state.speed) > 15) {
+          adjustComfort(-14 * dt, '😠 ¡Vuelve al asfalto!');
+        } else if (Math.abs(state.speed) > 5) {
+          state.comfort = Math.min(100, state.comfort + 2.8 * dt);
+        }
+        state.comfortSamples++;
+        state.comfortSum += state.comfort;
+
+        if (state.reverseGear && state.speed < -0.5) {
+          state.reverseBeepTimer += dt;
+          if (state.reverseBeepTimer >= 0.75) {
+            state.reverseBeepTimer = 0;
+            audio.playReverseBeep();
+          }
+        }
+
+        const metersPerSec = state.speed / 3.6;
+        state.distance = Math.max(0, state.distance + metersPerSec * dt);
+        state.bouncePhase += Math.abs(state.speed) * 0.25 * dt;
+        audio.updateEngine(state.speed);
+
+        // 5. Curvas y Tramos Especiales (Túnel, Puente, Rotonda)
+        const distToStop = state.nextStopDist - state.distance;
+        const sec = state.specialSection;
+        const inSpecial = !!(sec && state.distance >= sec.startZ && state.distance <= sec.endZ);
+        state.inTunnelNow = !!(inSpecial && sec.type === 'tunnel');
+
+        // Megafonía automática "Ding-Dong" a ~220 m de la parada
+        if (distToStop <= 220 && distToStop > 20 && !state.stopAnnounced) {
+          state.stopAnnounced = true;
+          state.ledFlashTimer = 3.6;
+          audio.playDingDong();
+        }
+        if (state.ledFlashTimer > 0) state.ledFlashTimer -= dt;
+
+        if (inSpecial && sec.type === 'roundabout') {
+          const prog = (state.distance - sec.startZ) / (sec.endZ - sec.startZ);
+          state.curveTarget = Math.sin(prog * Math.PI) * 1.15;
+          if (Math.abs(state.busX) > 0.78) sec.stayedOnRoad = false;
+        } else if (inSpecial && (sec.type === 'tunnel' || sec.type === 'bridge')) {
+          state.curveTarget = 0;
+        } else {
+          state.curveTimer -= dt;
+          if (state.curveTimer <= 0) {
+            state.curveTimer = 4 + Math.random() * 4;
+            state.curveTarget = Math.abs(distToStop) < 160 ? 0 : (Math.random() - 0.5) * 1.1;
+          }
+        }
+        state.roadCurve += (state.curveTarget - state.roadCurve) * Math.min(1, dt * 1.2);
+
+        if (sec) {
+          if (inSpecial && sec.type === 'tunnel' && state.lightsOn && !sec.lightsBonusGiven) {
+            sec.lightsBonusGiven = true;
+            state.eventsCleared++;
+            audio.playPassengerChime(1);
+            applyReward(30, 5, '💡 Luces en túnel');
+          }
+          if (state.distance > sec.endZ) {
+            if (sec.type === 'roundabout' && sec.stayedOnRoad && !sec.bonusGiven) {
+              sec.bonusGiven = true;
+              state.eventsCleared++;
+              audio.playPassengerChime(3);
+              applyReward(40, 6, '🔄 Rotonda perfecta');
+            }
+            spawnSpecialSection(state.distance + 260 + Math.floor(Math.random() * 180));
+          }
+        } else {
+          spawnSpecialSection(state.distance + 280);
+        }
+
+        // 6. Posición lateral
+        if (Math.abs(state.speed) > 1) {
+          const dirSign = state.speed >= 0 ? 1 : -1;
+          const steerFactor = Math.min(1, Math.abs(state.speed) / 25);
+          state.busX += state.steerInput * steerFactor * 1.15 * dt * dirSign;
+          state.busX -= state.roadCurve * (state.speed / 85) * 0.22 * dt;
+        }
+        state.busX = Math.max(-0.95, Math.min(0.95, state.busX));
+
+        // 7. Obras en carretera (conos y vallas)
+        if (state.roadworks) {
+          const rw = state.roadworks;
+          if (!rw.hit && state.distance >= rw.startZ && state.distance <= rw.endZ) {
+            const inBlockedLane = (rw.laneSide === 1 && state.busX > 0.04) || (rw.laneSide === -1 && state.busX < -0.04);
+            if (inBlockedLane && state.bumpCooldown <= 0) {
+              rw.hit = true;
+              state.bumpCooldown = 1.4;
+              state.speed = Math.max(8, state.speed * 0.55);
+              audio.playBump();
+              adjustComfort(-18, '😠 ¡Conos de obras!');
+              applyReward(-35, -8, '🚧 Choque con conos');
+            }
+          }
+          if (state.distance > rw.endZ + 10) {
+            if (!rw.hit && !rw.resolved) {
+              rw.resolved = true;
+              state.eventsCleared++;
+              audio.playPassengerChime(1);
+              applyReward(30, 5, '🚧 Obras esquivadas');
+            }
+            state.roadworks = null;
+          }
+        } else if (Math.random() < dt * 0.07) {
+          spawnRoadworks(state.distance + 240);
+        }
+
+        // 8. Ambulancia con sirena por detrás
+        if (state.ambulance) {
+          const amb = state.ambulance;
+          if (amb.phase === 'behind') {
+            audio.updateSiren(true, state.elapsed);
+            amb.timer -= dt;
+            if (state.busX > 0.14) {
+              amb.yieldProgress += dt;
+            }
+            if (amb.yieldProgress >= 1.2) {
+              amb.phase = 'passing';
+              amb.z = 5;
+              amb.x = -0.36;
+              state.eventsCleared++;
+              audio.playPassengerChime(3);
+              applyReward(60, 10, '🚑 ¡Paso a ambulancia!');
+            } else if (amb.timer <= 0) {
+              amb.phase = 'passing';
+              amb.z = 5;
+              amb.x = -0.45;
+              pushFloatFeedback('🚑 Apártate a la derecha', false);
+            }
+          } else {
+            audio.updateSiren(amb.z < 110, state.elapsed);
+            const ambRel = (115 - state.speed) / 3.6;
+            amb.z += Math.max(12, ambRel) * dt;
+            if (amb.z > 190) {
+              state.ambulance = null;
+              state.ambulanceCooldown = 36 + Math.random() * 24;
+              audio.updateSiren(false, 0);
+            }
+          }
+        } else {
+          audio.updateSiren(false, 0);
+          state.ambulanceCooldown -= dt;
+          if (state.ambulanceCooldown <= 0 && state.speed > 18) {
+            state.ambulance = { phase: 'behind', timer: 7.5, yieldProgress: 0, z: -20, x: -0.35 };
+          }
+        }
+
+        // 9. Tráfico variado
+        if (state.bumpCooldown > 0) state.bumpCooldown -= dt;
+        const maxTraffic = config.route === 'night' ? 6 : 5;
+        for (let i = state.traffic.length - 1; i >= 0; i--) {
+          const veh = state.traffic[i];
+          if (state.hornPressed && veh.z > 8 && veh.z < 95 && !veh.honkReacted) {
+            veh.honkReacted = true;
+            audio.playCarHorn();
+            if (!veh.oncoming) veh.x = Math.min(0.7, veh.x + 0.14);
+            else veh.x = Math.max(-0.7, veh.x - 0.12);
+          }
+
+          const relSpeed = (state.speed - veh.speed) / 3.6;
+          veh.z -= relSpeed * dt;
+
+          const hitWidth = veh.type === 'moto' ? 0.24 : 0.34;
+          if (veh.z < 9 && veh.z > 1 && Math.abs(veh.x - state.busX) < hitWidth && state.bumpCooldown <= 0) {
+            state.speed = state.speed >= 0 ? Math.max(6, state.speed * 0.45) : 0;
+            state.bumpCooldown = 1.6;
+            audio.playBump();
+            adjustComfort(-22, '😠 ¡Cuidado con el tráfico!');
+            applyReward(-50, -10, veh.type === 'moto' ? '🏍️ Choque' : '🚗 Choque');
+          }
+
+          if (veh.z < -35 || veh.z > 390) state.traffic.splice(i, 1);
+        }
+        if (state.traffic.length < maxTraffic && Math.random() < dt * 1.25) {
+          spawnTrafficVehicle(185 + Math.random() * 140);
+        }
+
+        // 10. Semáforos y Peatones en Ciudad
+        if (state.zone === 'city') {
+          if (!state.trafficLight) {
+            spawnTrafficLight(state.distance + 240 + Math.random() * 200);
+          } else {
+            const tl = state.trafficLight;
+            tl.timer -= dt;
+            if (tl.timer <= 0) {
+              if (tl.phase === 'green') { tl.phase = 'amber'; tl.timer = 2.0; }
+              else if (tl.phase === 'amber') { tl.phase = 'red'; tl.timer = 5.0; }
+              else {
+                tl.phase = 'green';
+                tl.timer = 6.0;
+                const dTl = tl.z - state.distance;
+                if (tl.waitedAtRed && !tl.resolved && dTl > -4 && dTl < 48) {
+                  tl.resolved = true;
+                  state.eventsCleared++;
+                  audio.playPassengerChime(2);
+                  applyReward(50, 8, '🚦 Semáforo respetado');
+                }
+              }
+            }
+            const distTl = tl.z - state.distance;
+            if (!tl.resolved && tl.phase === 'red' && distTl > 2 && distTl < 38 && Math.abs(state.speed) < 5) {
+              tl.waitedAtRed = true;
+            }
+            if (!tl.resolved && distTl < -3 && distTl > -22 && state.speed > 8) {
+              tl.resolved = true;
+              if (tl.phase === 'red') {
+                audio.playBump();
+                adjustComfort(-12, '😠 ¡Semáforo en rojo!');
+                applyReward(-40, -10, '🚦 Semáforo en rojo');
+              }
+            }
+            if (distTl < -35) state.trafficLight = null;
+          }
+
+          if (!state.crosswalk) {
+            const nextCw = state.distance + 280 + Math.random() * 220;
+            const farFromStop = Math.abs(nextCw - state.nextStopDist) > 120;
+            const farFromSec = !state.specialSection || nextCw < state.specialSection.startZ - 80 || nextCw > state.specialSection.endZ + 80;
+            if (farFromStop && farFromSec) spawnCrosswalk(nextCw);
+          } else {
+            const cw = state.crosswalk;
+            const distCw = cw.z - state.distance;
+            if (distCw < 110 && distCw > -10) cw.active = true;
+
+            if (cw.active && !cw.resolved) {
+              let anyCrossing = false;
+              for (let i = 0; i < cw.peds.length; i++) {
+                const ped = cw.peds[i];
+                if (ped.done) continue;
+                const spdBoost = state.hornPressed ? 1.9 : 1.0;
+                if (ped.scared) {
+                  ped.x -= ped.dir * ped.speed * 2.2 * dt;
+                  ped.phase += dt * 16;
+                } else {
+                  ped.x += ped.dir * ped.speed * spdBoost * dt;
+                  ped.phase += dt * 9 * spdBoost;
+                  if ((ped.dir === 1 && ped.x > 0.85) || (ped.dir === -1 && ped.x < -0.85)) ped.done = true;
+                  else anyCrossing = true;
+                }
+              }
+
+              if (!anyCrossing && !cw.yielded && distCw > 2 && distCw < 55 && state.speed < 8) {
+                cw.yielded = true;
+                cw.resolved = true;
+                state.eventsCleared++;
+                audio.playPassengerChime(2);
+                applyReward(50, 8, '🚶 Paso cedido');
+              }
+
+              if (distCw < 10 && distCw > -6 && state.speed > 10) {
+                const inRoad = cw.peds.some(function (p) { return !p.done && Math.abs(p.x) < 0.62; });
+                if (inRoad) {
+                  cw.peds.forEach(function (p) { if (!p.done) p.scared = true; });
+                  cw.resolved = true;
+                  audio.playBump();
+                  adjustComfort(-16, '😠 ¡Casi atropellas!');
+                  applyReward(-40, -10, '🚶 Peatones');
+                }
+              }
+            }
+            if (distCw < -35) state.crosswalk = null;
+          }
+        } else {
+          state.crosswalk = null;
+          state.trafficLight = null;
+        }
+
+        // 11. Lógica de paradas y avisos en el HUD izquierdo
+        const inStopZone = distToStop <= 22 && distToStop >= -16;
+        const inRightLane = state.busX > 0.05;
+        const distCw = state.crosswalk ? (state.crosswalk.z - state.distance) : 999;
+        const distTl = state.trafficLight ? (state.trafficLight.z - state.distance) : 999;
+        const distSecStart = state.specialSection ? (state.specialSection.startZ - state.distance) : 999;
+        const distRwStart = state.roadworks ? (state.roadworks.startZ - state.distance) : 999;
+
+        if (state.ambulance && state.ambulance.phase === 'behind') {
+          setEventAlert('🚑 ¡AMBULANCIA DETRÁS! Apártate a la derecha', 'siren');
+        } else if (state.doorsOpen && state.gasPressed) {
+          setEventAlert('🚪 ¡Cierra las puertas para continuar!', 'danger');
+        } else if (inStopZone && !state.stopServiced) {
+          if (Math.abs(state.speed) < 5 && inRightLane) {
+            if (!state.doorsOpen) {
+              setEventAlert('🚏 ¡Abre las puertas para recoger viajeros!', 'alert');
+            } else {
+              if (!state.stopBaseAwarded) {
+                state.stopBaseAwarded = true;
+                applyReward(100, 25, '🚏 Parada');
+                if (state.rightInd) {
+                  state.eventsCleared++;
+                  applyReward(30, 5, '➡️ Intermitente');
+                }
+                if (state.comfort >= 80) {
+                  applyReward(25, 0, '😊 ¡Viaje cómodo!');
+                }
+              }
+              state.boardingTimer += dt;
+              if (state.waitingPax.length > 0 && state.boardingTimer >= 0.45) {
+                state.boardingTimer = 0;
+                state.waitingPax.shift();
+                state.totalPassengers++;
+                state.score += 10;
+                audio.playPassengerChime(state.totalPassengers);
+                setEventAlert('👥 Subiendo viajeros... (' + state.waitingPax.length + ' rest.)', 'success');
+
+                if (state.waitingPax.length === 0) {
+                  state.stopServiced = true;
+                  state.stopsCompleted++;
+                  if (config.mode === 'timed' && state.stopIndex === TOTAL_STOPS - 1) {
+                    endGame(true);
+                    return;
+                  }
+                  setEventAlert('✅ ¡Todos a bordo! Cierra las puertas', 'success');
+                }
+              }
+            }
+          } else if (!inRightLane) {
+            setEventAlert('➡️ Acércate al carril derecho para parar', 'alert');
+          } else {
+            setEventAlert('🛑 ¡Frena en la marquesina!', 'alert');
+          }
+        } else if (distToStop < -16 && distToStop >= -250 && !state.stopServiced) {
+          setEventAlert('🔄 ¡Te pasaste la parada! Pon R y recula', 'alert');
+        } else if (distToStop < -250 && !state.stopServiced) {
+          audio.playBump();
+          applyReward(-30, -8, '🚏 Parada saltada');
+          advanceToNextStop();
+        } else if (distToStop < -20 && state.stopServiced) {
+          advanceToNextStop();
+        } else if (state.doorsOpen && state.stopServiced) {
+          setEventAlert('🚪 Cierra las puertas para seguir', 'alert');
+        } else if (state.isRaining && !state.wipersOn) {
+          setEventAlert('🌧️ ¡Llueve! Activa los limpiaparabrisas', 'alert');
+        } else if (state.roadworks && distRwStart < 150 && distRwStart > -110) {
+          setEventAlert(
+            state.roadworks.laneSide === 1
+              ? '🚧 Obras carril DERECHO: pásate a la izquierda'
+              : '🚧 Obras carril IZQUIERDO: mantente a la derecha',
+            'alert'
+          );
+        } else if (state.trafficLight && !state.trafficLight.resolved && distTl < 130 && distTl > 0 && state.trafficLight.phase !== 'green') {
+          setEventAlert(
+            state.trafficLight.phase === 'red'
+              ? '🔴 Semáforo ROJO a ' + Math.round(distTl) + ' m'
+              : '🟠 Semáforo ÁMBAR a ' + Math.round(distTl) + ' m',
+            state.trafficLight.phase === 'red' ? 'danger' : 'alert'
+          );
+        } else if (inSpecial) {
+          if (sec.type === 'tunnel') {
+            setEventAlert(state.lightsOn ? '🚇 Túnel (Luces ON)' : '🚇 Túnel: ¡Enciende luces (+30/+5s)!', state.lightsOn ? 'success' : 'alert');
+          } else if (sec.type === 'bridge') {
+            setEventAlert('🌉 Cruzando puente sobre el río', '');
+          } else {
+            setEventAlert('🔄 En rotonda: ¡no te salgas!', 'alert');
+          }
+        } else if (state.specialSection && distSecStart > 0 && distSecStart < 150) {
+          const label = state.specialSection.type === 'tunnel' ? '🚇 Túnel' : (state.specialSection.type === 'bridge' ? '🌉 Puente' : '🔄 Rotonda');
+          setEventAlert(label + ' a ' + Math.round(distSecStart) + ' m', 'alert');
+        } else if (state.crosswalk && !state.crosswalk.resolved && distCw < 120 && distCw > 0) {
+          setEventAlert('🚶 Paso de cebra a ' + Math.round(distCw) + ' m', 'alert');
+        } else if (distToStop > 0 && distToStop < 160) {
+          setEventAlert('🚏 Parada muy cerca: prepárate para frenar', 'alert');
+        } else {
+          setEventAlert('', '');
+        }
+
+        // 12. Actualizar HUDs laterales
+        hudTimer.textContent = config.mode === 'free' ? 'LIBRE' : formatClock(state.timeLeft);
+        hudScore.textContent = state.score;
+        hudPax.textContent = state.totalPassengers;
+        hudSpeed.textContent = Math.round(state.speed);
+        hudDist.textContent = Math.max(0, Math.round(distToStop)) + ' m';
+        updateComfortUI();
+      }
+
+      /* =====================================================================
+         DIBUJO DEL AUTOBÚS EN VISTA EXTERIOR Y ELEMENTOS DE CABINA
+         ===================================================================== */
+      function drawRoundedRect(x, y, w, h, r) {
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(x, y, w, h, r);
+        } else {
+          ctx.moveTo(x + r, y);
+          ctx.lineTo(x + w - r, y);
+          ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+          ctx.lineTo(x + w, y + h - r);
+          ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+          ctx.lineTo(x + r, y + h);
+          ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+          ctx.lineTo(x, y + r);
+          ctx.quadraticCurveTo(x, y, x + r, y);
+          ctx.closePath();
+        }
+      }
+
+      function drawExteriorBus(w, h) {
+        const skin = SKINS[config.skin] || SKINS.green;
+        const busW = Math.min(w * 0.34, h * 0.62, 230);
+        const busH = busW * 0.86;
+        const centerX = w * 0.5 + state.steerInput * 18;
+        const bounce = Math.abs(state.speed) > 1 ? Math.sin(state.bouncePhase) * 2.2 : 0;
+        const baseY = h * 0.94 + bounce;
+        const tilt = state.steerInput * 0.055;
+
+        ctx.save();
+        ctx.translate(centerX, baseY);
+        ctx.rotate(tilt);
+
+        if (state.lightsOn) {
+          const beamGrad = ctx.createLinearGradient(0, -busH * 0.4, 0, -busH * 2.3);
+          beamGrad.addColorStop(0, 'rgba(254, 240, 138, 0.38)');
+          beamGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+          ctx.fillStyle = beamGrad;
+          ctx.beginPath();
+          ctx.moveTo(-busW * 0.42, -busH * 0.35);
+          ctx.lineTo(-busW * 0.95, -busH * 2.2);
+          ctx.lineTo(busW * 0.95, -busH * 2.2);
+          ctx.lineTo(busW * 0.42, -busH * 0.35);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(0, 2, busW * 0.58, busH * 0.09, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-busW * 0.46, -busH * 0.14, busW * 0.16, busH * 0.16);
+        ctx.fillRect(busW * 0.30, -busH * 0.14, busW * 0.16, busH * 0.16);
+
+        if (state.doorsOpen) {
+          ctx.fillStyle = skin.dark;
+          ctx.strokeStyle = skin.light;
+          ctx.lineWidth = 2;
+          ctx.fillRect(busW * 0.48, -busH * 0.72, busW * 0.12, busH * 0.56);
+          ctx.strokeRect(busW * 0.48, -busH * 0.72, busW * 0.12, busH * 0.56);
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.75)';
+          ctx.fillRect(busW * 0.50, -busH * 0.68, busW * 0.08, busH * 0.32);
+        }
+
+        ctx.fillStyle = skin.dark;
+        ctx.fillRect(-busW * 0.58, -busH * 0.74, busW * 0.09, busH * 0.22);
+        ctx.fillRect(busW * 0.49, -busH * 0.74, busW * 0.09, busH * 0.22);
+
+        ctx.fillStyle = '#e2e8f0';
+        drawRoundedRect(-busW * 0.26, -busH * 1.07, busW * 0.52, busH * 0.11, 6);
+        ctx.fill();
+
+        const bodyGrad = ctx.createLinearGradient(-busW / 2, -busH, busW / 2, 0);
+        bodyGrad.addColorStop(0, skin.bright);
+        bodyGrad.addColorStop(0.5, skin.main);
+        bodyGrad.addColorStop(1, skin.dark);
+        ctx.fillStyle = bodyGrad;
+        ctx.strokeStyle = skin.dark;
+        ctx.lineWidth = 3;
+        drawRoundedRect(-busW / 2, -busH, busW, busH * 0.92, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-busW / 2 + 2, -busH * 0.42, busW - 4, busH * 0.05);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-busW / 2 + 2, -busH * 0.37, busW - 4, busH * 0.04);
+
+        ctx.fillStyle = '#1e293b';
+        drawRoundedRect(-busW * 0.41, -busH * 0.90, busW * 0.82, busH * 0.36, 8);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 ' + Math.max(12, Math.floor(busW * 0.13)) + 'px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('IbaiBus', 0, -busH * 0.45);
+
+        ctx.fillStyle = '#1e293b';
+        drawRoundedRect(-busW * 0.49, -busH * 0.18, busW * 0.98, busH * 0.11, 5);
+        ctx.fill();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-busW * 0.17, -busH * 0.26, busW * 0.34, busH * 0.09);
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(-busW * 0.17, -busH * 0.26, busW * 0.05, busH * 0.09);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold ' + Math.max(8, Math.floor(busW * 0.06)) + 'px monospace';
+        ctx.fillText('IBAI-01', busW * 0.02, -busH * 0.195);
+
+        const braking = state.brakePressed || Math.abs(state.speed) < 2;
+        ctx.fillStyle = braking ? '#ff2a2a' : '#991b1b';
+        if (braking) { ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 14; }
+        ctx.fillRect(-busW * 0.44, -busH * 0.28, busW * 0.14, busH * 0.08);
+        ctx.fillRect(busW * 0.30, -busH * 0.28, busW * 0.14, busH * 0.08);
+        ctx.shadowBlur = 0;
+
+        if (state.reverseGear) {
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowColor = '#e0f2fe';
+          ctx.shadowBlur = 16;
+          ctx.fillRect(-busW * 0.28, -busH * 0.27, busW * 0.09, busH * 0.06);
+          ctx.fillRect(busW * 0.19, -busH * 0.27, busW * 0.09, busH * 0.06);
+          ctx.shadowBlur = 0;
+        }
+
+        const leftOn = state.leftInd && state.indBlinkOn;
+        const rightOn = state.rightInd && state.indBlinkOn;
+        ctx.fillStyle = leftOn ? '#facc15' : '#713f12';
+        if (leftOn) { ctx.shadowColor = '#facc15'; ctx.shadowBlur = 12; }
+        ctx.fillRect(-busW * 0.44, -busH * 0.35, busW * 0.11, busH * 0.055);
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = rightOn ? '#facc15' : '#713f12';
+        if (rightOn) { ctx.shadowColor = '#facc15'; ctx.shadowBlur = 12; }
+        ctx.fillRect(busW * 0.33, -busH * 0.35, busW * 0.11, busH * 0.055);
+        ctx.shadowBlur = 0;
+
+        ctx.restore();
+      }
+
+      /* Cartel LED superior + Retrovisor con pasajeros + Adorno pendular */
+      function drawCabinTopDetails(w, h) {
+        const cx = w * 0.5;
+        const skin = SKINS[config.skin] || SKINS.green;
+
+        // 1. Cartel luminoso LED interior (muy compacto arriba)
+        const ledW = Math.min(240, w * 0.34);
+        const ledH = 20;
+        const ledY = 6;
+        const flashOn = state.ledFlashTimer > 0 && Math.floor(state.elapsed * 8) % 2 === 0;
+
+        ctx.fillStyle = '#090d16';
+        ctx.strokeStyle = flashOn ? '#fde047' : skin.main;
+        ctx.lineWidth = 2;
+        drawRoundedRect(cx - ledW / 2, ledY, ledW, ledH, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = flashOn ? '#fef08a' : '#f59e0b';
+        ctx.font = '900 10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('PRÓXIMA: ' + state.currentStopName, cx, ledY + 13.5);
+
+        // 2. Retrovisor interior (debajo del LED)
+        const mirW = Math.min(116, w * 0.2);
+        const mirH = 24;
+        const mirY = ledY + ledH + 4;
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 2;
+        drawRoundedRect(cx - mirW / 2, mirY, mirW, mirH, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        // Destello azul/rojo si viene ambulancia por detrás
+        if (state.ambulance && state.ambulance.phase === 'behind') {
+          const isBlue = Math.floor(state.elapsed * 10) % 2 === 0;
+          ctx.fillStyle = isBlue ? 'rgba(59, 130, 246, 0.55)' : 'rgba(239, 68, 68, 0.55)';
+          drawRoundedRect(cx - mirW / 2 + 2, mirY + 2, mirW - 4, mirH - 4, 5);
+          ctx.fill();
+        }
+
+        // Siluetas de pasajeros a bordo en el retrovisor
+        const shownPax = Math.min(6, state.totalPassengers);
+        ctx.fillStyle = '#94a3b8';
+        for (let i = 0; i < shownPax; i++) {
+          const px = cx - mirW * 0.34 + i * (mirW * 0.135);
+          ctx.beginPath();
+          ctx.arc(px, mirY + 11, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(px - 4, mirY + 15, 8, 6);
+        }
+
+        // 3. Adorno colgante (pino ambientador) con física pendular real
+        const anchorY = mirY + mirH;
+        const ropeLen = Math.min(34, h * 0.10);
+        ctx.save();
+        ctx.translate(cx, anchorY);
+        ctx.rotate(state.pendAngle);
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, ropeLen);
+        ctx.stroke();
+
+        // Ambientador de pino verde brillante
+        ctx.fillStyle = '#22c55e';
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, ropeLen - 2);
+        ctx.lineTo(-9, ropeLen + 11);
+        ctx.lineTo(-5, ropeLen + 11);
+        ctx.lineTo(-11, ropeLen + 22);
+        ctx.lineTo(11, ropeLen + 22);
+        ctx.lineTo(5, ropeLen + 11);
+        ctx.lineTo(9, ropeLen + 11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-2, ropeLen + 22, 4, 5);
+        ctx.restore();
+      }
+
+      /* =====================================================================
+         RENDERIZADO 2D PSEUDO-3D COMPLETO
+         ===================================================================== */
+      function render() {
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        if (w === 0 || h === 0) return;
+
+        const isNight = state.lightsOn || state.inTunnelNow || config.route === 'night';
+        const isCity = state.zone === 'city';
+        const horizonY = state.cameraMode === 'exterior' ? h * 0.38 : h * 0.44;
+        const roadH = h - horizonY;
+        const sec = state.specialSection;
+        const distToStop = state.nextStopDist - state.distance;
+
+        function projectZ(z) {
+          if (z < 2 || z > 195) return null;
+          const t = 1 - (z - 4) / 190;
+          if (t < 0 || t > 1.05) return null;
+          const y = horizonY + Math.pow(Math.max(0, t), 1.85) * roadH;
+          const curveOffset = state.roadCurve * Math.pow(1 - t, 2) * w * 0.38;
+          const centerX = w * 0.5 - state.busX * w * 0.32 * t + curveOffset;
+          const roadW = w * (0.04 + t * 0.78);
+          return { x: centerX, y: y, t: t, centerX: centerX, roadW: roadW };
+        }
+
+        // 1. Cielo / Túnel
+        if (state.inTunnelNow) {
+          const tunGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+          tunGrad.addColorStop(0, '#020617');
+          tunGrad.addColorStop(1, '#1e293b');
+          ctx.fillStyle = tunGrad;
+          ctx.fillRect(0, 0, w, horizonY + 2);
+        } else {
+          const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+          if (isNight) {
+            skyGrad.addColorStop(0, '#0f172a');
+            skyGrad.addColorStop(0.6, '#312e81');
+            skyGrad.addColorStop(1, '#c2410c');
+          } else if (state.isRaining) {
+            skyGrad.addColorStop(0, '#334155');
+            skyGrad.addColorStop(1, '#94a3b8');
+          } else {
+            skyGrad.addColorStop(0, '#0284c7');
+            skyGrad.addColorStop(0.65, '#38bdf8');
+            skyGrad.addColorStop(1, '#bae6fd');
+          }
+          ctx.fillStyle = skyGrad;
+          ctx.fillRect(0, 0, w, horizonY + 2);
+
+          if (isNight) {
+            ctx.fillStyle = 'rgba(255,255,255,0.75)';
+            for (let i = 0; i < 18; i++) {
+              ctx.fillRect((i * 73) % w, (i * 29) % (horizonY * 0.65), 2, 2);
+            }
+          }
+
+          if (isCity) {
+            const skylineShift = state.roadCurve * 25;
+            for (let i = 0; i < 12; i++) {
+              const bx = (i / 11) * w - 20 + skylineShift;
+              const bw = w / 11 + 8;
+              const bh = 24 + ((i * 37) % 44);
+              ctx.fillStyle = isNight ? '#1e293b' : '#475569';
+              ctx.fillRect(bx, horizonY - bh, bw, bh);
+              ctx.fillStyle = isNight ? '#fde047' : '#cbd5e1';
+              for (let wy = horizonY - bh + 5; wy < horizonY - 4; wy += 8) {
+                ctx.fillRect(bx + 5, wy, 4, 4);
+                ctx.fillRect(bx + bw - 10, wy, 4, 4);
+              }
+            }
+          } else {
+            ctx.fillStyle = isNight ? '#14532d' : '#15803d';
+            ctx.beginPath();
+            ctx.moveTo(0, horizonY);
+            for (let x = 0; x <= w; x += w / 6) {
+              ctx.lineTo(x, horizonY - (18 + Math.sin(x * 0.015 + 1) * 14));
+            }
+            ctx.lineTo(w, horizonY);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // 2. Suelo base
+        ctx.fillStyle = state.inTunnelNow
+          ? '#0f172a'
+          : (isCity ? (isNight ? '#334155' : '#94a3b8') : (isNight ? '#052e16' : '#16a34a'));
+        ctx.fillRect(0, horizonY, w, roadH);
+
+        // 3. Carretera Pseudo-3D
+        const strips = 56;
+        for (let i = 0; i < strips; i++) {
+          const t1 = i / strips;
+          const t2 = (i + 1) / strips;
+          const y1 = horizonY + Math.pow(t1, 1.85) * roadH;
+          const y2 = horizonY + Math.pow(t2, 1.85) * roadH;
+          const z = 4 + (1 - t1) * 190;
+
+          const curveOffset1 = state.roadCurve * Math.pow(1 - t1, 2) * w * 0.38;
+          const curveOffset2 = state.roadCurve * Math.pow(1 - t2, 2) * w * 0.38;
+
+          const centerX1 = w * 0.5 - state.busX * w * 0.32 * t1 + curveOffset1;
+          const centerX2 = w * 0.5 - state.busX * w * 0.32 * t2 + curveOffset2;
+
+          const roadW1 = w * (0.04 + t1 * 0.78);
+          const roadW2 = w * (0.04 + t2 * 0.78);
+
+          const worldZ = state.distance + z;
+          const stripe = Math.floor(worldZ / 10) % 2 === 0;
+          const stripInBridge = !!(sec && sec.type === 'bridge' && worldZ >= sec.startZ && worldZ <= sec.endZ);
+          const stripInTunnel = !!(sec && sec.type === 'tunnel' && worldZ >= sec.startZ && worldZ <= sec.endZ);
+
+          if (stripInBridge) {
+            ctx.fillStyle = stripe ? (isNight ? '#0c4a6e' : '#0284c7') : (isNight ? '#075985' : '#0ea5e9');
+          } else if (stripInTunnel) {
+            ctx.fillStyle = stripe ? '#0f172a' : '#1e293b';
+          } else if (isCity) {
+            ctx.fillStyle = stripe ? (isNight ? '#334155' : '#94a3b8') : (isNight ? '#1e293b' : '#cbd5e1');
+          } else {
+            ctx.fillStyle = stripe ? (isNight ? '#14532d' : '#22c55e') : (isNight ? '#052e16' : '#16a34a');
+          }
+          ctx.fillRect(0, y1, w, y2 - y1 + 1);
+
+          const curb1 = roadW1 * 0.08;
+          const curb2 = roadW2 * 0.08;
+          ctx.fillStyle = stripInTunnel
+            ? (stripe ? '#facc15' : '#475569')
+            : (stripInBridge ? (stripe ? '#cbd5e1' : '#64748b') : (isCity ? (stripe ? '#e2e8f0' : '#64748b') : (stripe ? '#f8fafc' : '#16a34a')));
+          ctx.beginPath();
+          ctx.moveTo(centerX1 - roadW1 / 2 - curb1, y1);
+          ctx.lineTo(centerX1 + roadW1 / 2 + curb1, y1);
+          ctx.lineTo(centerX2 + roadW2 / 2 + curb2, y2 + 1);
+          ctx.lineTo(centerX2 - roadW2 / 2 - curb2, y2 + 1);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = stripInTunnel ? (stripe ? '#1e293b' : '#172033') : (stripe ? '#334155' : '#2b3648');
+          ctx.beginPath();
+          ctx.moveTo(centerX1 - roadW1 / 2, y1);
+          ctx.lineTo(centerX1 + roadW1 / 2, y1);
+          ctx.lineTo(centerX2 + roadW2 / 2, y2 + 1);
+          ctx.lineTo(centerX2 - roadW2 / 2, y2 + 1);
+          ctx.closePath();
+          ctx.fill();
+
+          if (stripe) {
+            const lw1 = Math.max(1, roadW1 * 0.024);
+            const lw2 = Math.max(1, roadW2 * 0.024);
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.moveTo(centerX1 - lw1 / 2, y1);
+            ctx.lineTo(centerX1 + lw1 / 2, y1);
+            ctx.lineTo(centerX2 + lw2 / 2, y2 + 1);
+            ctx.lineTo(centerX2 - lw2 / 2, y2 + 1);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          if (isCity && state.trafficLight && Math.abs(worldZ - (state.trafficLight.z - 4)) < 2.2) {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(centerX1, y1);
+            ctx.lineTo(centerX1 + roadW1 / 2, y1);
+            ctx.lineTo(centerX2 + roadW2 / 2, y2 + 1);
+            ctx.lineTo(centerX2, y2 + 1);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          if (isCity && state.crosswalk && Math.abs(worldZ - state.crosswalk.z) < 4.5) {
+            ctx.fillStyle = '#f8fafc';
+            for (let b = -3; b <= 3; b++) {
+              const bx1 = centerX1 + (b / 7.5) * roadW1;
+              const bx2 = centerX2 + (b / 7.5) * roadW2;
+              const bw1 = roadW1 * 0.065;
+              const bw2 = roadW2 * 0.065;
+              ctx.beginPath();
+              ctx.moveTo(bx1 - bw1 / 2, y1);
+              ctx.lineTo(bx1 + bw1 / 2, y1);
+              ctx.lineTo(bx2 + bw2 / 2, y2 + 1);
+              ctx.lineTo(bx2 - bw2 / 2, y2 + 1);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+
+          if (Math.abs(worldZ - state.nextStopDist) < 15) {
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+            ctx.beginPath();
+            ctx.moveTo(centerX1 + roadW1 * 0.05, y1);
+            ctx.lineTo(centerX1 + roadW1 * 0.48, y1);
+            ctx.lineTo(centerX2 + roadW2 * 0.48, y2 + 1);
+            ctx.lineTo(centerX2 + roadW2 * 0.05, y2 + 1);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // 4. Decoración lateral + Tramos Especiales
+        const firstObj = Math.floor(state.distance / 28) * 28;
+        const bColors = ['#e11d48', '#2563eb', '#d97706', '#0d9488', '#7c3aed', '#475569'];
+        for (let wz = firstObj + 196; wz >= firstObj; wz -= 28) {
+          const z = wz - state.distance;
+          const p = projectZ(z);
+          if (!p) continue;
+          const s = p.t * 1.15;
+          const idx = Math.abs(Math.floor(wz / 28));
+
+          const objInTunnel = !!(sec && sec.type === 'tunnel' && wz >= sec.startZ && wz <= sec.endZ);
+          const objInBridge = !!(sec && sec.type === 'bridge' && wz >= sec.startZ && wz <= sec.endZ);
+          const objInRoundabout = !!(sec && sec.type === 'roundabout' && wz >= sec.startZ && wz <= sec.endZ);
+
+          if (objInTunnel) {
+            const archR = p.roadW * 0.66;
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = Math.max(4, 18 * s);
+            ctx.beginPath();
+            ctx.arc(p.centerX, p.y - 6 * s, archR, Math.PI, 0, false);
+            ctx.stroke();
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(p.centerX - 10 * s, p.y - archR - 4 * s, 20 * s, 4 * s);
+            continue;
+          }
+
+          if (objInBridge) {
+            const leftRail = p.centerX - p.roadW * 0.54;
+            const rightRail = p.centerX + p.roadW * 0.54;
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(leftRail - 3 * s, p.y - 26 * s, 5 * s, 26 * s);
+            ctx.fillRect(rightRail - 2 * s, p.y - 26 * s, 5 * s, 26 * s);
+            if (idx % 2 === 0) {
+              ctx.strokeStyle = isNight ? '#94a3b8' : '#dc2626';
+              ctx.lineWidth = Math.max(2, 6 * s);
+              ctx.beginPath();
+              ctx.arc(p.centerX, p.y, p.roadW * 0.58, Math.PI, 0, false);
+              ctx.stroke();
+            }
+            continue;
+          }
+
+          if (objInRoundabout) {
+            const islX = p.centerX - p.roadW * 0.85;
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.ellipse(islX, p.y, 44 * s, 14 * s, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(islX - 14 * s, p.y - 2 * s, 3 * s, 0, Math.PI * 2);
+            ctx.arc(islX + 14 * s, p.y - 3 * s, 3 * s, 0, Math.PI * 2);
+            ctx.fill();
+            if (idx % 2 === 0) {
+              ctx.fillStyle = '#cbd5e1';
+              ctx.fillRect(islX - 8 * s, p.y - 32 * s, 16 * s, 28 * s);
+              ctx.fillStyle = '#38bdf8';
+              ctx.beginPath();
+              ctx.arc(islX, p.y - 36 * s, 9 * s, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            continue;
+          }
+
+          [-1, 1].forEach(function (side) {
+            const sideX = p.centerX + side * (p.roadW * 0.62 + 22 * s);
+            if (isCity) {
+              const bw = 54 * s;
+              const bh = (68 + ((idx * 23 + (side > 0 ? 11 : 0)) % 55)) * s;
+              ctx.fillStyle = isNight ? '#1e293b' : bColors[(idx + (side > 0 ? 2 : 0)) % bColors.length];
+              ctx.fillRect(sideX - bw / 2, p.y - bh, bw, bh);
+              ctx.fillStyle = isNight ? '#fde047' : '#e0f2fe';
+              for (let wy = p.y - bh + 8 * s; wy < p.y - 22 * s; wy += 14 * s) {
+                ctx.fillRect(sideX - bw * 0.34, wy, bw * 0.24, 7 * s);
+                ctx.fillRect(sideX + bw * 0.1, wy, bw * 0.24, 7 * s);
+              }
+              const lampX = p.centerX + side * (p.roadW * 0.56);
+              ctx.fillStyle = '#64748b';
+              ctx.fillRect(lampX - 1.5 * s, p.y - 44 * s, 3 * s, 44 * s);
+              ctx.fillStyle = isNight ? '#fef08a' : '#e2e8f0';
+              if (isNight) { ctx.shadowColor = '#facc15'; ctx.shadowBlur = 10 * s; }
+              ctx.beginPath();
+              ctx.arc(lampX, p.y - 45 * s, 4 * s, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.shadowBlur = 0;
+            } else {
+              ctx.fillStyle = '#78350f';
+              ctx.fillRect(sideX - 4 * s, p.y - 22 * s, 8 * s, 22 * s);
+              ctx.fillStyle = isNight ? '#14532d' : '#15803d';
+              ctx.beginPath();
+              ctx.arc(sideX, p.y - 32 * s, 18 * s, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = isNight ? '#166534' : '#22c55e';
+              ctx.beginPath();
+              ctx.arc(sideX - 4 * s, p.y - 36 * s, 12 * s, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          });
+        }
+
+        // 4b. Obras en carretera (conos naranjas y valla)
+        if (state.roadworks) {
+          const rw = state.roadworks;
+          for (let cz = rw.endZ; cz >= rw.startZ; cz -= 22) {
+            const p = projectZ(cz - state.distance);
+            if (!p) continue;
+            const s = p.t * 1.2;
+            const cx = p.centerX + rw.laneSide * p.roadW * 0.26;
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(cx, p.y - 20 * s);
+            ctx.lineTo(cx - 8 * s, p.y);
+            ctx.lineTo(cx + 8 * s, p.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(cx - 4 * s, p.y - 10 * s, 8 * s, 3 * s);
+          }
+        }
+
+        // 4c. Semáforo funcional en Ciudad
+        if (isCity && state.trafficLight) {
+          const tlProj = projectZ(state.trafficLight.z - state.distance);
+          if (tlProj) {
+            const s = tlProj.t * 1.25;
+            const tx = tlProj.centerX + tlProj.roadW * 0.56;
+            const ty = tlProj.y;
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(tx - 2.5 * s, ty - 74 * s, 5 * s, 74 * s);
+            ctx.fillRect(tx - 24 * s, ty - 74 * s, 26 * s, 4 * s);
+            const bx = tx - 28 * s;
+            const by = ty - 76 * s;
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(bx, by, 14 * s, 32 * s);
+            const ph = state.trafficLight.phase;
+            [
+              { color: ph === 'red' ? '#ef4444' : '#450a0a', glow: ph === 'red', y: by + 6 * s },
+              { color: ph === 'amber' ? '#f59e0b' : '#451a03', glow: ph === 'amber', y: by + 16 * s },
+              { color: ph === 'green' ? '#22c55e' : '#052e16', glow: ph === 'green', y: by + 26 * s }
+            ].forEach(function (l) {
+              ctx.fillStyle = l.color;
+              if (l.glow) { ctx.shadowColor = l.color; ctx.shadowBlur = 12 * s; }
+              ctx.beginPath();
+              ctx.arc(bx + 7 * s, l.y, 4 * s, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.shadowBlur = 0;
+            });
+          }
+        }
+
+        // 5. Marquesina de parada con nombre verde y blanco
+        const stopProj = projectZ(distToStop);
+        if (stopProj) {
+          const s = stopProj.t * 1.25;
+          const sx = stopProj.centerX + stopProj.roadW * 0.56;
+          const sy = stopProj.y;
+          ctx.fillStyle = '#14532d';
+          ctx.fillRect(sx, sy - 58 * s, 6 * s, 58 * s);
+          ctx.fillRect(sx + 74 * s, sy - 58 * s, 6 * s, 58 * s);
+          ctx.fillStyle = '#16a34a';
+          ctx.fillRect(sx - 6 * s, sy - 66 * s, 92 * s, 12 * s);
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+          ctx.fillRect(sx + 6 * s, sy - 52 * s, 68 * s, 36 * s);
+
+          ctx.fillStyle = '#16a34a';
+          ctx.fillRect(sx - 16 * s, sy - 88 * s, 114 * s, 22 * s);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(sx - 13 * s, sy - 85 * s, 108 * s, 16 * s);
+          ctx.fillStyle = '#14532d';
+          ctx.font = '900 ' + Math.max(7, Math.floor(9.5 * s)) + 'px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(state.currentStopName, sx + 41 * s, sy - 73 * s);
+
+          ctx.font = Math.max(12, Math.floor(24 * s)) + 'px sans-serif';
+          state.waitingPax.forEach(function (pax, i) {
+            ctx.fillText(pax.emoji, sx + (16 + i * 16) * s, sy - 4 * s);
+          });
+        }
+
+        // 5b. Peatones cruzando paso de cebra
+        if (isCity && state.crosswalk) {
+          const cwProj = projectZ(state.crosswalk.z - state.distance);
+          if (cwProj) {
+            const s = cwProj.t * 1.25;
+            for (let i = 0; i < state.crosswalk.peds.length; i++) {
+              const ped = state.crosswalk.peds[i];
+              if (ped.done) continue;
+              const px = cwProj.centerX + ped.x * cwProj.roadW * 0.52;
+              const py = cwProj.y;
+              const legSwing = Math.sin(ped.phase) * 5 * s;
+              ctx.strokeStyle = '#1e293b';
+              ctx.lineWidth = Math.max(1.5, 3 * s);
+              ctx.beginPath();
+              ctx.moveTo(px - 2 * s, py - 12 * s);
+              ctx.lineTo(px - 2 * s + legSwing, py);
+              ctx.moveTo(px + 2 * s, py - 12 * s);
+              ctx.lineTo(px + 2 * s - legSwing, py);
+              ctx.stroke();
+              ctx.fillStyle = ped.shirt;
+              ctx.fillRect(px - 5 * s, py - 24 * s, 10 * s, 13 * s);
+              ctx.fillStyle = '#fde68a';
+              ctx.beginPath();
+              ctx.arc(px, py - 28 * s, 4.5 * s, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // 6. Tráfico + Ambulancia adelantando
+        const allVehicles = state.traffic.slice();
+        if (state.ambulance && state.ambulance.phase === 'passing') {
+          allVehicles.push({ z: state.ambulance.z, x: state.ambulance.x, type: 'ambulance', oncoming: false });
+        }
+        allVehicles.sort(function (a, b) { return b.z - a.z; }).forEach(function (veh) {
+          const p = projectZ(veh.z);
+          if (!p) return;
+          const s = p.t * 1.15;
+          const cx = p.centerX + veh.x * p.roadW * 0.55;
+          const cy = p.y;
+
+          if (veh.type === 'ambulance') {
+            const aw = 58 * s;
+            const ah = 42 * s;
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(cx - aw / 2, cy - ah, aw, ah);
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(cx - aw / 2, cy - ah * 0.42, aw, ah * 0.16);
+            ctx.fillRect(cx - 3 * s, cy - ah * 0.82, 6 * s, 14 * s);
+            ctx.fillRect(cx - 7 * s, cy - ah * 0.72, 14 * s, 5 * s);
+            const flashBlue = Math.floor(state.elapsed * 12) % 2 === 0;
+            ctx.fillStyle = flashBlue ? '#3b82f6' : '#ef4444';
+            ctx.shadowColor = ctx.fillStyle;
+            ctx.shadowBlur = 16 * s;
+            ctx.fillRect(cx - aw * 0.25, cy - ah - 6 * s, aw * 0.5, 6 * s);
+            ctx.shadowBlur = 0;
+          } else if (veh.type === 'moto') {
+            const mw = 14 * s;
+            const mh = 22 * s;
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(cx - 3 * s, cy - 12 * s, 6 * s, 12 * s);
+            ctx.fillStyle = veh.color;
+            ctx.fillRect(cx - mw / 2, cy - mh * 0.85, mw, mh * 0.55);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(cx - 5 * s, cy - mh * 1.25, 10 * s, 10 * s);
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.arc(cx, cy - mh * 1.45, 5.5 * s, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = veh.oncoming ? '#fef08a' : '#ef4444';
+            ctx.beginPath();
+            ctx.arc(cx, cy - mh * 0.65, 3 * s, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            const isVan = veh.type === 'van';
+            const cw = (isVan ? 54 : 48) * s;
+            const ch = (isVan ? 36 : 26) * s;
+            ctx.fillStyle = veh.color;
+            ctx.fillRect(cx - cw / 2, cy - ch, cw, ch);
+            ctx.fillStyle = isVan ? '#e2e8f0' : '#cbd5e1';
+            ctx.fillRect(cx - cw * 0.36, cy - ch * (isVan ? 1.28 : 1.45), cw * 0.72, ch * 0.45);
+            if (veh.type === 'taxi') {
+              ctx.fillStyle = '#0f172a';
+              ctx.fillRect(cx - cw * 0.14, cy - ch * 1.62, cw * 0.28, ch * 0.18);
+            }
+            ctx.fillStyle = veh.oncoming ? '#fef08a' : '#ef4444';
+            ctx.fillRect(cx - cw * 0.44, cy - ch * 0.55, cw * 0.16, ch * 0.24);
+            ctx.fillRect(cx + cw * 0.28, cy - ch * 0.55, cw * 0.16, ch * 0.24);
+          }
+        });
+
+        // 7. Lluvia cayendo + gotas acumuladas en el cristal
+        if (state.isRaining || state.wipersOn) {
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.62)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          for (let i = 0; i < state.rainDrops.length; i++) {
+            const drop = state.rainDrops[i];
+            const rx = drop.x * w;
+            const ry = drop.y * h;
+            ctx.moveTo(rx, ry);
+            ctx.lineTo(rx - 3, ry + drop.len);
+          }
+          ctx.stroke();
+        }
+
+        if (state.cameraMode === 'cabin' && state.rainOpacity > 0.02) {
+          ctx.fillStyle = 'rgba(148, 163, 184, ' + (state.rainOpacity * 0.35).toFixed(2) + ')';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = 'rgba(224, 242, 254, ' + Math.min(0.65, state.rainOpacity + 0.15).toFixed(2) + ')';
+          for (let i = 0; i < state.glassDrops.length; i++) {
+            const gd = state.glassDrops[i];
+            ctx.beginPath();
+            ctx.arc(gd.x * w, gd.y * h, gd.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 8. Vista Exterior vs Cabina
+        if (state.cameraMode === 'exterior') {
+          drawExteriorBus(w, h);
+        } else {
+          if (state.lightsOn) {
+            const beamGrad = ctx.createLinearGradient(0, h, 0, horizonY);
+            beamGrad.addColorStop(0, 'rgba(254, 240, 138, 0.36)');
+            beamGrad.addColorStop(1, 'rgba(254, 240, 138, 0.0)');
+            ctx.fillStyle = beamGrad;
+            ctx.beginPath();
+            ctx.moveTo(w * 0.22, h);
+            ctx.lineTo(w * 0.36, horizonY + 12);
+            ctx.lineTo(w * 0.52, horizonY + 12);
+            ctx.lineTo(w * 0.42, h);
+            ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(w * 0.58, h);
+            ctx.lineTo(w * 0.48, horizonY + 12);
+            ctx.lineTo(w * 0.64, horizonY + 12);
+            ctx.lineTo(w * 0.78, h);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          if (state.wipersOn) {
+            const angle = -Math.PI * 0.5 + Math.sin(state.wiperPhase) * 0.95;
+            const len = h * 0.78;
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            [w * 0.32, w * 0.66].forEach(function (pivotX) {
+              ctx.beginPath();
+              ctx.moveTo(pivotX, h + 6);
+              ctx.lineTo(pivotX + Math.cos(angle) * len, h + 6 + Math.sin(angle) * len);
+              ctx.stroke();
+            });
+          }
+
+          drawCabinTopDetails(w, h);
+
+          const skin = SKINS[config.skin] || SKINS.green;
+          ctx.fillStyle = skin.main;
+          ctx.fillRect(0, h - 10, w, 10);
+          ctx.fillStyle = skin.accent;
+          ctx.fillRect(0, h - 10, w, 2);
+        }
+      }
+
+      /* =====================================================================
+         BUCLE PRINCIPAL
+         ===================================================================== */
+      let lastTime = performance.now();
+      function gameLoop(timestamp) {
+        const dt = Math.min(0.05, Math.max(0.001, (timestamp - lastTime) / 1000));
+        lastTime = timestamp;
+        update(dt);
+        render();
+        requestAnimationFrame(gameLoop);
+      }
+
+      refreshGarageRecord();
+      resetGameWorld();
+      resizeCanvas();
+      requestAnimationFrame(gameLoop);
+    })();
+  </script>
+</body>
+</html>
