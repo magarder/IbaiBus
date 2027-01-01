@@ -195,16 +195,16 @@
       transition: width 0.2s, background-color 0.2s;
     }
 
-    /* Avisos de carretera y eventos (debajo del panel izquierdo) */
+    /* Avisos dinámicos de carretera (debajo del panel izquierdo) */
     #event-alert {
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.90);
       border-left: 4px solid var(--bus-bright);
       border-radius: 8px;
       padding: 5px 9px;
       font-size: clamp(10px, 1.45vw, 12px);
       font-weight: 800;
       color: #f8fafc;
-      max-width: 280px;
+      max-width: 290px;
       box-shadow: 0 3px 10px rgba(0, 0, 0, 0.38);
       pointer-events: none;
       display: none;
@@ -223,7 +223,7 @@
       border-left-color: #bbf7d0;
     }
     #event-alert.siren {
-      background: linear-gradient(90deg, rgba(29, 78, 216, 0.94), rgba(185, 28, 28, 0.94));
+      background: linear-gradient(90deg, rgba(29, 78, 216, 0.95), rgba(185, 28, 28, 0.95));
       border-left-color: #ffffff;
     }
 
@@ -632,7 +632,7 @@
     .full-overlay {
       position: fixed;
       inset: 0;
-      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.72) 0%, rgba(2, 6, 23, 0.88) 100%);
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.68) 0%, rgba(2, 6, 23, 0.86) 100%);
       z-index: 9999;
       display: flex;
       align-items: center;
@@ -790,11 +790,11 @@
       border: 3px solid var(--bus-bright);
       border-radius: 22px;
       padding: 18px 22px;
-      width: min(92vw, 440px);
+      width: min(92vw, 450px);
       box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
       display: flex;
       flex-direction: column;
-      gap: 11px;
+      gap: 10px;
       text-align: center;
     }
     .summary-title {
@@ -832,7 +832,7 @@
     .breakdown-list {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
       background: rgba(2, 6, 23, 0.65);
       border-radius: 12px;
       padding: 10px 12px;
@@ -951,8 +951,9 @@
       <div class="breakdown-list">
         <div class="breakdown-row"><span>🚏 Paradas completadas</span><strong id="go-stops">0 / 8</strong></div>
         <div class="breakdown-row pos"><span>👥 Pasajeros transportados</span><strong id="go-pax">0</strong></div>
+        <div class="breakdown-row pos"><span>🐕 Perros salvados</span><strong id="go-dogs">0</strong></div>
+        <div class="breakdown-row pos"><span>🔄 Rotondas y 🚔 Policía</span><strong id="go-specials">0</strong></div>
         <div class="breakdown-row pos"><span>😊 Comodidad media</span><strong id="go-comfort">100%</strong></div>
-        <div class="breakdown-row pos"><span>🌟 Eventos superados</span><strong id="go-events">0</strong></div>
         <div class="breakdown-row pos"><span>⏱️ Bono de tiempo restante</span><strong id="go-timebonus">+0 pts</strong></div>
       </div>
       <div class="summary-actions">
@@ -1117,7 +1118,7 @@
       'use strict';
 
       /* =====================================================================
-         PALETAS DE COLORES (GARAJE DE SKINS)
+         PALETAS DE COLORES (GARAJE DE SKINS) Y RUTAS
          ===================================================================== */
       const SKINS = {
         green:  { name: 'Verde IbaiBus',  main: '#16a34a', bright: '#22c55e', dark: '#14532d', accent: '#4ade80', light: '#bbf7d0' },
@@ -1130,18 +1131,18 @@
         { name: 'PLAZA MAYOR', zone: 'city' },
         { name: 'PARQUE CENTRAL', zone: 'country' },
         { name: 'ESTACIÓN NORTE', zone: 'city' },
+        { name: 'MIRADOR DEL RÍO', zone: 'country' },
         { name: 'HOSPITAL', zone: 'city' },
         { name: 'PLAYA DORADA', zone: 'country' },
         { name: 'UNIVERSIDAD', zone: 'city' },
-        { name: 'PUERTO', zone: 'country' },
-        { name: 'TERMINAL IBAIBUS', zone: 'city' }
+        { name: 'TERMINAL IBAIBUS - META', zone: 'city' }
       ];
       const TOTAL_STOPS = ROUTE_STOPS.length;
       const PAX_EMOJIS = ['🧑', '👩', '👦', '👧', '👴', '👵', '🧑‍🎓', '👩‍💼'];
-      const RECORD_KEY = 'ibaibus_best_score_v2';
+      const RECORD_KEY = 'ibaibus_best_score_v3';
 
       /* =====================================================================
-         MOTOR DE AUDIO Y RADIO SINTETIZADA (WEB AUDIO API)
+         MOTOR DE AUDIO SINTETIZADO (WEB AUDIO API)
          ===================================================================== */
       class BusAudio {
         constructor() {
@@ -1157,12 +1158,11 @@
           this.initialized = false;
           this.muted = false;
 
-          // Radio secuenciador en tiempo real
           this.radioStations = [
             { name: 'OFF', tempo: 0, wave: 'sine', notes: [] },
             { name: 'Ibai FM', tempo: 0.22, wave: 'triangle', notes: [261.6, 329.6, 392.0, 523.2, 392.0, 329.6, 293.7, 349.2, 440.0, 392.0, 329.6, 261.6] },
             { name: 'Relax', tempo: 0.36, wave: 'sine', notes: [220.0, 261.6, 329.6, 392.0, 329.6, 261.6, 196.0, 246.9, 293.7, 329.6] },
-            { name: 'Night', tempo: 0.25, wave: 'sawtooth', notes: [146.8, 174.6, 220.0, 261.6, 220.0, 174.6, 164.8, 196.0, 246.9, 220.0] }
+            { name: 'Electro', tempo: 0.20, wave: 'sawtooth', notes: [146.8, 174.6, 220.0, 261.6, 220.0, 174.6, 164.8, 196.0, 246.9, 220.0] }
           ];
           this.radioIdx = 0;
           this.radioStep = 0;
@@ -1219,7 +1219,7 @@
             this.hornOsc1.start();
             this.hornOsc2.start();
 
-            // Sirena de ambulancia
+            // Sirena dual (ambulancia hi-lo / policía sweep)
             this.sirenOsc = this.ctx.createOscillator();
             this.sirenOsc.type = 'sine';
             this.sirenOsc.frequency.value = 660;
@@ -1252,17 +1252,55 @@
           } catch (e) {}
         }
 
-        updateSiren(active, timeSec) {
+        updateSiren(mode, timeSec) {
           try {
             if (!this.initialized || !this.ctx) return;
             const now = this.ctx.currentTime;
-            if (!active) {
+            if (!mode) {
               this.sirenGain.gain.setTargetAtTime(0, now, 0.08);
               return;
             }
-            const freq = Math.sin(timeSec * 6.5) > 0 ? 780 : 580;
-            this.sirenOsc.frequency.setTargetAtTime(freq, now, 0.04);
-            this.sirenGain.gain.setTargetAtTime(0.085, now, 0.06);
+            if (mode === 'police') {
+              // Sirena policial con barrido rápido (wee-woo)
+              const sweep = 720 + Math.sin(timeSec * 9.5) * 280;
+              this.sirenOsc.type = 'triangle';
+              this.sirenOsc.frequency.setTargetAtTime(sweep, now, 0.025);
+              this.sirenGain.gain.setTargetAtTime(0.075, now, 0.05);
+            } else {
+              // Sirena de ambulancia de dos tonos clásicos (ni-no)
+              const freq = Math.sin(timeSec * 6.0) > 0 ? 780 : 580;
+              this.sirenOsc.type = 'sine';
+              this.sirenOsc.frequency.setTargetAtTime(freq, now, 0.04);
+              this.sirenGain.gain.setTargetAtTime(0.08, now, 0.05);
+            }
+          } catch (e) {}
+        }
+
+        playDogBark(happy) {
+          try {
+            if (!this.initialized || !this.ctx || this.muted) return;
+            const now = this.ctx.currentTime;
+            const barks = happy ? [0, 0.17] : [0];
+            barks.forEach((delay) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sawtooth';
+              const t = now + delay;
+              const startF = happy ? 420 : 540;
+              const endF = happy ? 210 : 320;
+              osc.frequency.setValueAtTime(startF, t);
+              osc.frequency.exponentialRampToValueAtTime(endF, t + 0.11);
+              const filter = this.ctx.createBiquadFilter();
+              filter.type = 'bandpass';
+              filter.frequency.value = 650;
+              gain.gain.setValueAtTime(0.14, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+              osc.connect(filter);
+              filter.connect(gain);
+              gain.connect(this.masterGain);
+              osc.start(t);
+              osc.stop(t + 0.13);
+            });
           } catch (e) {}
         }
 
@@ -1306,9 +1344,7 @@
             if (!this.initialized || !this.ctx) return;
             if (musical) {
               this.hornGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
-              if (active && !this.musicalHornPlaying) {
-                this.playMusicalHorn();
-              }
+              if (active && !this.musicalHornPlaying) this.playMusicalHorn();
             } else {
               this.hornGain.gain.setTargetAtTime(active ? 0.15 : 0, this.ctx.currentTime, 0.02);
             }
@@ -1518,10 +1554,10 @@
          ESTADO GLOBAL DEL JUEGO
          ===================================================================== */
       const config = {
-        mode: 'timed',    // 'timed' | 'free'
-        route: 'mixed',   // 'urban' | 'mixed' | 'night'
-        skin: 'green',    // 'green' | 'yellow' | 'red' | 'blue'
-        horn: 'classic'   // 'classic' | 'musical'
+        mode: 'timed',
+        route: 'mixed',
+        skin: 'green',
+        horn: 'classic'
       };
 
       const state = {
@@ -1538,6 +1574,9 @@
         score: 0,
         totalPassengers: 0,
         stopsCompleted: 0,
+        dogsSaved: 0,
+        roundaboutsCleared: 0,
+        policeCleared: 0,
         eventsCleared: 0,
         comfort: 100,
         comfortSamples: 0,
@@ -1559,6 +1598,7 @@
         curveTarget: 0,
         curveTimer: 0,
         bouncePhase: 0,
+        speedBumpShake: 0,
 
         // Física pendular del adorno colgante
         pendAngle: 0,
@@ -1578,7 +1618,7 @@
         indBlinkOn: false,
         indTimer: 0,
 
-        // Clima dinámico (Lluvia)
+        // Clima dinámico
         isRaining: false,
         rainTimer: 26,
         rainOpacity: 0,
@@ -1607,18 +1647,21 @@
         stopAnnounced: false,
         ledFlashTimer: 0,
 
-        // Eventos: Paso de cebra, Semáforo, Tramos especiales, Obras, Ambulancia
+        // Eventos y obstáculos
         crosswalk: null,
         trafficLight: null,
         specialSection: null,
-        specialOrder: ['bridge', 'tunnel', 'roundabout'],
+        specialOrder: ['roundabout', 'bridge', 'roundabout', 'tunnel'],
         specialIdx: 0,
         inTunnelNow: false,
         roadworks: null,
-        ambulance: null,
-        ambulanceCooldown: 32,
+        emergency: null, // { kind: 'police' | 'ambulance', phase, timer, yieldProgress, z, x }
+        emergencyCooldown: 24,
+        dogEvent: null,  // { z, x, dir, speed, phase, color, active, resolved, jumped, jumpY, honked }
+        cyclist: null,   // { z, x, speed, phase, resolved }
+        speedBump: null, // { z, resolved }
 
-        // Tráfico
+        // Tráfico (incluye coches de policía patrullando)
         traffic: [],
         bumpCooldown: 0
       };
@@ -1638,8 +1681,9 @@
       const goRecord = document.getElementById('go-record');
       const goStops = document.getElementById('go-stops');
       const goPax = document.getElementById('go-pax');
+      const goDogs = document.getElementById('go-dogs');
+      const goSpecials = document.getElementById('go-specials');
       const goComfort = document.getElementById('go-comfort');
-      const goEvents = document.getElementById('go-events');
       const goTimeBonus = document.getElementById('go-timebonus');
 
       const gameContainer = document.getElementById('game-container');
@@ -1686,7 +1730,7 @@
       const arrowRight = document.getElementById('arrow-right');
 
       /* =====================================================================
-         APLICAR SKIN DEL GARAJE Y SELECTORES DE INICIO
+         SKIN DEL GARAJE Y SELECTORES
          ===================================================================== */
       function applySkin(skinKey) {
         const s = SKINS[skinKey] || SKINS.green;
@@ -1711,11 +1755,8 @@
       }
 
       function loadBestScore() {
-        try {
-          return parseInt(localStorage.getItem(RECORD_KEY) || '0', 10) || 0;
-        } catch (e) {
-          return 0;
-        }
+        try { return parseInt(localStorage.getItem(RECORD_KEY) || '0', 10) || 0; }
+        catch (e) { return 0; }
       }
 
       function refreshGarageRecord() {
@@ -1865,7 +1906,7 @@
         state.hornPressed = false;
         audio.setHorn(false, false);
         audio.updateEngine(0);
-        audio.updateSiren(false, 0);
+        audio.updateSiren(null, 0);
 
         const timeBonus = (won && config.mode === 'timed') ? Math.floor(state.timeLeft) * 10 : 0;
         state.score += timeBonus;
@@ -1886,8 +1927,9 @@
         goRecord.textContent = '🏅 Récord personal: ' + best + ' pts';
         goStops.textContent = state.stopsCompleted + ' / ' + TOTAL_STOPS;
         goPax.textContent = String(state.totalPassengers);
+        goDogs.textContent = String(state.dogsSaved);
+        goSpecials.textContent = state.roundaboutsCleared + ' / ' + state.policeCleared;
         goComfort.textContent = avgComfort + '%';
-        goEvents.textContent = String(state.eventsCleared);
         goTimeBonus.textContent = '+' + timeBonus + ' pts';
 
         gameoverOverlay.classList.add('open');
@@ -1904,9 +1946,8 @@
          GENERACIÓN DE PARADAS, TRÁFICO Y EVENTOS
          ===================================================================== */
       function getStopDistanceDelta() {
-        if (config.route === 'urban') return 1050 + Math.floor(Math.random() * 280);
-        if (config.route === 'night') return 1450 + Math.floor(Math.random() * 450);
-        return 1400 + Math.floor(Math.random() * 480);
+        if (config.route === 'urban') return 1400 + Math.floor(Math.random() * 280);
+        return 1450 + Math.floor(Math.random() * 450);
       }
 
       function setupCurrentStop() {
@@ -1937,9 +1978,9 @@
       function spawnSpecialSection(startZ) {
         const type = state.specialOrder[state.specialIdx % state.specialOrder.length];
         state.specialIdx++;
-        let length = 420;
-        if (type === 'tunnel') length = 360 + Math.floor(Math.random() * 140);
-        else if (type === 'bridge') length = 400 + Math.floor(Math.random() * 160);
+        let length = 300;
+        if (type === 'tunnel') length = 340 + Math.floor(Math.random() * 120);
+        else if (type === 'bridge') length = 360 + Math.floor(Math.random() * 140);
         else if (type === 'roundabout') length = 260;
 
         if (Math.abs(startZ - state.nextStopDist) < 160 || Math.abs((startZ + length) - state.nextStopDist) < 140) {
@@ -1955,13 +1996,49 @@
         };
       }
 
+      function spawnDog(worldZ) {
+        if (Math.abs(worldZ - state.nextStopDist) < 110) return;
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const dogColors = ['#b45309', '#d97706', '#f59e0b', '#78350f', '#e5e7eb'];
+        state.dogEvent = {
+          z: worldZ,
+          x: dir === 1 ? -0.82 : 0.82,
+          dir: dir,
+          speed: 0.34,
+          phase: 0,
+          color: dogColors[Math.floor(Math.random() * dogColors.length)],
+          active: false,
+          resolved: false,
+          jumped: false,
+          jumpY: 0,
+          honked: false
+        };
+      }
+
+      function spawnCyclist(worldZ) {
+        if (Math.abs(worldZ - state.nextStopDist) < 120) return;
+        state.cyclist = {
+          z: worldZ,
+          x: 0.56,
+          speed: 20,
+          phase: 0,
+          resolved: false
+        };
+      }
+
+      function spawnSpeedBump(worldZ) {
+        if (state.zone !== 'city') return;
+        if (Math.abs(worldZ - state.nextStopDist) < 110) return;
+        state.speedBump = { z: worldZ, resolved: false };
+      }
+
       function spawnRoadworks(startZ) {
         if (Math.abs(startZ - state.nextStopDist) < 150) return;
         if (state.specialSection && startZ > state.specialSection.startZ - 100 && startZ < state.specialSection.endZ + 100) return;
         state.roadworks = {
           startZ: startZ,
           endZ: startZ + 110,
-          laneSide: Math.random() < 0.5 ? -1 : 1, // -1 izq, 1 der
+          laneSide: Math.random() < 0.5 ? -1 : 1,
           hit: false,
           resolved: false
         };
@@ -1982,29 +2059,32 @@
       }
 
       function spawnTrafficVehicle(zDist) {
-        const oncoming = Math.random() < 0.44;
+        const oncoming = Math.random() < 0.42;
         const lane = oncoming
           ? (-0.52 + (Math.random() - 0.5) * 0.14)
-          : (0.28 + (Math.random() - 0.5) * 0.22);
+          : (0.26 + (Math.random() - 0.5) * 0.20);
 
         const r = Math.random();
         let type = 'car';
-        if (r < 0.30) type = 'moto';
-        else if (r < 0.46) type = 'taxi';
-        else if (r < 0.64) type = 'van';
+        if (r < 0.20) type = 'police';
+        else if (r < 0.44) type = 'moto';
+        else if (r < 0.58) type = 'taxi';
+        else if (r < 0.72) type = 'van';
 
         const carColors = ['#ef4444', '#3b82f6', '#f97316', '#e2e8f0', '#a855f7', '#06b6d4'];
         const motoColors = ['#dc2626', '#2563eb', '#16a34a', '#f59e0b', '#111827'];
         const color = type === 'taxi'
           ? '#facc15'
-          : (type === 'moto'
-            ? motoColors[Math.floor(Math.random() * motoColors.length)]
-            : carColors[Math.floor(Math.random() * carColors.length)]);
+          : (type === 'police'
+            ? '#ffffff'
+            : (type === 'moto'
+              ? motoColors[Math.floor(Math.random() * motoColors.length)]
+              : carColors[Math.floor(Math.random() * carColors.length)]));
 
         const speedMult = config.route === 'night' ? 1.15 : 1.0;
         const baseSpeed = (type === 'moto'
           ? (50 + Math.random() * 20)
-          : (type === 'van' ? (32 + Math.random() * 14) : (38 + Math.random() * 18))) * speedMult;
+          : (type === 'police' ? (44 + Math.random() * 16) : (type === 'van' ? (32 + Math.random() * 14) : (38 + Math.random() * 18)))) * speedMult;
 
         state.traffic.push({
           z: zDist,
@@ -2045,6 +2125,9 @@
         state.score = 0;
         state.totalPassengers = 0;
         state.stopsCompleted = 0;
+        state.dogsSaved = 0;
+        state.roundaboutsCleared = 0;
+        state.policeCleared = 0;
         state.eventsCleared = 0;
         state.comfort = 100;
         state.comfortSamples = 0;
@@ -2064,6 +2147,7 @@
         state.curveTarget = 0;
         state.curveTimer = 0;
         state.bouncePhase = 0;
+        state.speedBumpShake = 0;
         state.pendAngle = 0;
         state.pendVel = 0;
 
@@ -2080,12 +2164,11 @@
         state.inTunnelNow = false;
 
         state.isRaining = false;
-        state.rainTimer = 24 + Math.random() * 18;
+        state.rainTimer = 26 + Math.random() * 18;
         state.rainOpacity = 0;
         state.rainBonusGiven = false;
         state.glassDrops = [];
 
-        // UI limpia
         doorsFrame.classList.remove('open');
         btnDoors.classList.remove('doors-open');
         doorsLabel.textContent = 'Puertas';
@@ -2107,27 +2190,35 @@
         setupCurrentStop();
 
         state.traffic = [];
-        const initCars = config.route === 'night' ? 5 : 4;
+        const initCars = config.route === 'night' ? 6 : 5;
         for (let i = 0; i < initCars; i++) {
-          spawnTrafficVehicle(90 + i * 70);
+          spawnTrafficVehicle(90 + i * 65);
         }
 
+        // Primera rotonda muy pronto para disfrutarla enseguida
         state.specialIdx = 0;
         state.specialSection = null;
-        spawnSpecialSection(420);
+        spawnSpecialSection(300);
+
+        state.dogEvent = null;
+        spawnDog(165);
+
+        state.cyclist = null;
+        spawnCyclist(230);
+
+        state.speedBump = null;
+        if (state.zone === 'city') spawnSpeedBump(110);
 
         state.roadworks = null;
-        spawnRoadworks(260);
-
-        state.ambulance = null;
-        state.ambulanceCooldown = 28 + Math.random() * 18;
-        audio.updateSiren(false, 0);
+        state.emergency = null;
+        state.emergencyCooldown = 20 + Math.random() * 12;
+        audio.updateSiren(null, 0);
 
         state.trafficLight = null;
         if (state.zone === 'city') spawnTrafficLight(210);
 
         state.crosswalk = null;
-        if (state.zone === 'city') spawnCrosswalk(330);
+        if (state.zone === 'city') spawnCrosswalk(480);
 
         state.rainDrops = [];
         for (let i = 0; i < 55; i++) {
@@ -2247,14 +2338,14 @@
         state.hornPressed = false;
         audio.setHorn(false, false);
         audio.updateEngine(0);
-        audio.updateSiren(false, 0);
+        audio.updateSiren(null, 0);
         gameoverOverlay.classList.remove('open');
         refreshGarageRecord();
         startOverlay.style.display = 'flex';
       }
 
       /* =====================================================================
-         EVENTOS MULTITOUCH (CON POINTERID), RATÓN Y TECLADO
+         EVENTOS MULTITOUCH, RATÓN Y TECLADO
          ===================================================================== */
       function bindHoldButton(el, onStart, onEnd) {
         const activePointers = new Set();
@@ -2397,7 +2488,6 @@
         if (e && e.cancelable) e.preventDefault();
         if (state.started) return;
 
-        // Ocultar pantalla de inicio de forma inmediata y síncrona
         startOverlay.style.display = 'none';
         gameoverOverlay.classList.remove('open');
         state.started = true;
@@ -2440,10 +2530,14 @@
         setupCurrentStop();
       }
 
+      function isPoliceNearby() {
+        if (state.emergency && state.emergency.kind === 'police') return true;
+        return state.traffic.some(function (v) { return v.type === 'police' && v.z > -10 && v.z < 90; });
+      }
+
       function update(dt) {
         state.elapsed += dt;
 
-        // Fondo vivo detrás del menú de inicio
         if (!state.started) {
           state.distance += 15 * dt;
           state.roadCurve = Math.sin(state.distance * 0.014) * 0.35;
@@ -2451,10 +2545,10 @@
         }
         if (state.gameOver) return;
 
-        // Radio en tiempo real
         audio.updateRadio(dt);
+        if (state.speedBumpShake > 0) state.speedBumpShake = Math.max(0, state.speedBumpShake - dt * 2.5);
 
-        // 0. Temporizador (solo en Contrarreloj)
+        // 0. Temporizador
         if (config.mode === 'timed') {
           state.timeLeft -= dt;
           const ceilSec = Math.ceil(state.timeLeft);
@@ -2535,7 +2629,7 @@
           }
         }
 
-        // 3. Dirección y Física pendular del adorno colgante
+        // 3. Dirección y Física pendular
         let targetSteer = 0;
         if (state.keyLeft || state.arrowLeft) targetSteer = -1;
         else if (state.keyRight || state.arrowRight) targetSteer = 1;
@@ -2546,17 +2640,14 @@
         }
         state.steerInput += (targetSteer - state.steerInput) * Math.min(1, dt * 10);
         state.wheelAngle = state.steerInput * 115;
-        if (wheelEl) {
-          wheelEl.style.transform = 'rotate(' + state.wheelAngle.toFixed(1) + 'deg)';
-        }
+        if (wheelEl) wheelEl.style.transform = 'rotate(' + state.wheelAngle.toFixed(1) + 'deg)';
 
-        // Péndulo del adorno (aceleración lateral + gravedad + amortiguación)
         const lateralForce = -(state.steerInput * 0.85 + state.roadCurve * 0.45) * Math.min(1, Math.abs(state.speed) / 35 + 0.25);
         const pendAcc = -16 * Math.sin(state.pendAngle) + lateralForce * 9 - state.pendVel * 2.4;
         state.pendVel += pendAcc * dt;
         state.pendAngle = Math.max(-0.75, Math.min(0.75, state.pendAngle + state.pendVel * dt));
 
-        // 4. Física de velocidad, freno, marcha atrás y comodidad
+        // 4. Física de velocidad y comodidad
         state.prevSpeed = state.speed;
         const offRoad = Math.abs(state.busX) > 0.78;
         if (state.doorsOpen) {
@@ -2578,7 +2669,6 @@
           else if (state.speed < 0) state.speed = Math.min(0, state.speed + drag * dt);
         }
 
-        // Comodidad de pasajeros
         if (state.protestCooldown > 0) state.protestCooldown -= dt;
         const decel = (state.prevSpeed - state.speed) / Math.max(0.016, dt);
         if (state.brakePressed && state.prevSpeed > 45 && decel > 52) {
@@ -2604,13 +2694,12 @@
         state.bouncePhase += Math.abs(state.speed) * 0.25 * dt;
         audio.updateEngine(state.speed);
 
-        // 5. Curvas y Tramos Especiales (Túnel, Puente, Rotonda)
+        // 5. Curvas y Tramos Especiales (Rotondas, Túneles, Puentes)
         const distToStop = state.nextStopDist - state.distance;
         const sec = state.specialSection;
         const inSpecial = !!(sec && state.distance >= sec.startZ && state.distance <= sec.endZ);
         state.inTunnelNow = !!(inSpecial && sec.type === 'tunnel');
 
-        // Megafonía automática "Ding-Dong" a ~220 m de la parada
         if (distToStop <= 220 && distToStop > 20 && !state.stopAnnounced) {
           state.stopAnnounced = true;
           state.ledFlashTimer = 3.6;
@@ -2620,7 +2709,7 @@
 
         if (inSpecial && sec.type === 'roundabout') {
           const prog = (state.distance - sec.startZ) / (sec.endZ - sec.startZ);
-          state.curveTarget = Math.sin(prog * Math.PI) * 1.15;
+          state.curveTarget = Math.sin(prog * Math.PI) * 1.25;
           if (Math.abs(state.busX) > 0.78) sec.stayedOnRoad = false;
         } else if (inSpecial && (sec.type === 'tunnel' || sec.type === 'bridge')) {
           state.curveTarget = 0;
@@ -2631,7 +2720,7 @@
             state.curveTarget = Math.abs(distToStop) < 160 ? 0 : (Math.random() - 0.5) * 1.1;
           }
         }
-        state.roadCurve += (state.curveTarget - state.roadCurve) * Math.min(1, dt * 1.2);
+        state.roadCurve += (state.curveTarget - state.roadCurve) * Math.min(1, dt * 1.25);
 
         if (sec) {
           if (inSpecial && sec.type === 'tunnel' && state.lightsOn && !sec.lightsBonusGiven) {
@@ -2643,14 +2732,15 @@
           if (state.distance > sec.endZ) {
             if (sec.type === 'roundabout' && sec.stayedOnRoad && !sec.bonusGiven) {
               sec.bonusGiven = true;
+              state.roundaboutsCleared++;
               state.eventsCleared++;
               audio.playPassengerChime(3);
-              applyReward(40, 6, '🔄 Rotonda perfecta');
+              applyReward(40, 6, '🔄 ¡Rotonda perfecta!');
             }
-            spawnSpecialSection(state.distance + 260 + Math.floor(Math.random() * 180));
+            spawnSpecialSection(state.distance + 240 + Math.floor(Math.random() * 160));
           }
         } else {
-          spawnSpecialSection(state.distance + 280);
+          spawnSpecialSection(state.distance + 260);
         }
 
         // 6. Posición lateral
@@ -2662,7 +2752,92 @@
         }
         state.busX = Math.max(-0.95, Math.min(0.95, state.busX));
 
-        // 7. Obras en carretera (conos y vallas)
+        // 7. PERROS CRUZANDO (Ciudad y Campo)
+        if (state.dogEvent) {
+          const dog = state.dogEvent;
+          const distDog = dog.z - state.distance;
+          if (distDog < 120 && distDog > -10) dog.active = true;
+
+          if (dog.active && !dog.resolved) {
+            if (state.hornPressed && distDog < 75 && !dog.honked) {
+              dog.honked = true;
+              audio.playDogBark(true);
+            }
+            if (dog.jumped) {
+              dog.x -= dog.dir * dog.speed * 2.8 * dt;
+              dog.jumpY = Math.max(0, dog.jumpY - 35 * dt);
+              dog.phase += dt * 18;
+            } else {
+              dog.x += dog.dir * dog.speed * dt;
+              dog.phase += dt * 12;
+              if ((dog.dir === 1 && dog.x > 0.86) || (dog.dir === -1 && dog.x < -0.86)) {
+                dog.resolved = true;
+                if (distDog > 2 && distDog < 65 && state.speed < 12) {
+                  state.dogsSaved++;
+                  state.eventsCleared++;
+                  audio.playDogBark(true);
+                  applyReward(60, 9, '🐕 ¡Amigo de los animales!');
+                }
+              }
+            }
+            if (!dog.jumped && distDog < 12 && distDog > -4 && state.speed > 12 && Math.abs(dog.x) < 0.65) {
+              dog.jumped = true;
+              dog.jumpY = 26;
+              dog.resolved = true;
+              audio.playDogBark(false);
+              adjustComfort(-10, '🐕 ¡Cuidado con el perrito!');
+              applyReward(-20, -4, '🐕 ¡Susto al perro!');
+            }
+          }
+          if (distDog < -30) state.dogEvent = null;
+        } else if (Math.random() < dt * 0.14) {
+          spawnDog(state.distance + 210 + Math.random() * 140);
+        }
+
+        // 8. CICLISTAS EN EL ARCÉN DERECHO
+        if (state.cyclist) {
+          const cyc = state.cyclist;
+          cyc.z += (cyc.speed / 3.6) * dt;
+          cyc.phase += dt * 10;
+          const distCyc = cyc.z - state.distance;
+
+          if (!cyc.resolved && distCyc < 6 && distCyc > -4) {
+            cyc.resolved = true;
+            if (state.busX > 0.34) {
+              audio.playBump();
+              adjustComfort(-15, '🚴 ¡Deja margen al ciclista!');
+              applyReward(-30, -6, '🚴 Muy cerca del ciclista');
+            } else {
+              state.eventsCleared++;
+              audio.playPassengerChime(2);
+              applyReward(35, 4, '🚴 ¡Respeto al ciclista!');
+            }
+          }
+          if (distCyc < -30 || distCyc > 260) state.cyclist = null;
+        } else if (Math.random() < dt * 0.10) {
+          spawnCyclist(state.distance + 180 + Math.random() * 120);
+        }
+
+        // 9. BADENES EN CIUDAD
+        if (state.speedBump) {
+          const sb = state.speedBump;
+          const distSb = sb.z - state.distance;
+          if (!sb.resolved && distSb < 4 && distSb > -4) {
+            sb.resolved = true;
+            if (Math.abs(state.speed) > 34) {
+              state.speedBumpShake = 1.0;
+              audio.playBump();
+              adjustComfort(-14, '😠 ¡Bache muy rápido!');
+            } else {
+              state.comfort = Math.min(100, state.comfort + 6);
+            }
+          }
+          if (distSb < -25) state.speedBump = null;
+        } else if (state.zone === 'city' && Math.random() < dt * 0.12) {
+          spawnSpeedBump(state.distance + 190 + Math.random() * 110);
+        }
+
+        // 10. OBRAS EN CARRETERA
         if (state.roadworks) {
           const rw = state.roadworks;
           if (!rw.hit && state.distance >= rw.startZ && state.distance <= rw.endZ) {
@@ -2685,51 +2860,55 @@
             }
             state.roadworks = null;
           }
-        } else if (Math.random() < dt * 0.07) {
+        } else if (Math.random() < dt * 0.06) {
           spawnRoadworks(state.distance + 240);
         }
 
-        // 8. Ambulancia con sirena por detrás
-        if (state.ambulance) {
-          const amb = state.ambulance;
-          if (amb.phase === 'behind') {
-            audio.updateSiren(true, state.elapsed);
-            amb.timer -= dt;
-            if (state.busX > 0.14) {
-              amb.yieldProgress += dt;
-            }
-            if (amb.yieldProgress >= 1.2) {
-              amb.phase = 'passing';
-              amb.z = 5;
-              amb.x = -0.36;
+        // 11. VEHÍCULOS DE EMERGENCIA (POLICÍA Y AMBULANCIA POR DETRÁS)
+        if (state.emergency) {
+          const em = state.emergency;
+          if (em.phase === 'behind') {
+            audio.updateSiren(em.kind, state.elapsed);
+            em.timer -= dt;
+            if (state.busX > 0.14) em.yieldProgress += dt;
+            if (em.yieldProgress >= 1.2) {
+              em.phase = 'passing';
+              em.z = 5;
+              em.x = -0.36;
               state.eventsCleared++;
               audio.playPassengerChime(3);
-              applyReward(60, 10, '🚑 ¡Paso a ambulancia!');
-            } else if (amb.timer <= 0) {
-              amb.phase = 'passing';
-              amb.z = 5;
-              amb.x = -0.45;
-              pushFloatFeedback('🚑 Apártate a la derecha', false);
+              if (em.kind === 'police') {
+                state.policeCleared++;
+                applyReward(45, 6, '🚔 ¡Paso a la Policía!');
+              } else {
+                applyReward(60, 10, '🚑 ¡Paso a ambulancia!');
+              }
+            } else if (em.timer <= 0) {
+              em.phase = 'passing';
+              em.z = 5;
+              em.x = -0.45;
+              pushFloatFeedback(em.kind === 'police' ? '🚔 Apártate a la derecha' : '🚑 Apártate a la derecha', false);
             }
           } else {
-            audio.updateSiren(amb.z < 110, state.elapsed);
-            const ambRel = (115 - state.speed) / 3.6;
-            amb.z += Math.max(12, ambRel) * dt;
-            if (amb.z > 190) {
-              state.ambulance = null;
-              state.ambulanceCooldown = 36 + Math.random() * 24;
-              audio.updateSiren(false, 0);
+            audio.updateSiren(em.z < 110 ? em.kind : null, state.elapsed);
+            const emRel = (118 - state.speed) / 3.6;
+            em.z += Math.max(12, emRel) * dt;
+            if (em.z > 190) {
+              state.emergency = null;
+              state.emergencyCooldown = 26 + Math.random() * 18;
+              audio.updateSiren(null, 0);
             }
           }
         } else {
-          audio.updateSiren(false, 0);
-          state.ambulanceCooldown -= dt;
-          if (state.ambulanceCooldown <= 0 && state.speed > 18) {
-            state.ambulance = { phase: 'behind', timer: 7.5, yieldProgress: 0, z: -20, x: -0.35 };
+          audio.updateSiren(null, 0);
+          state.emergencyCooldown -= dt;
+          if (state.emergencyCooldown <= 0 && state.speed > 16) {
+            const kind = Math.random() < 0.58 ? 'police' : 'ambulance';
+            state.emergency = { kind: kind, phase: 'behind', timer: 7.5, yieldProgress: 0, z: -20, x: -0.35 };
           }
         }
 
-        // 9. Tráfico variado
+        // 12. TRÁFICO VARIADO (INCLUYE POLICÍA)
         if (state.bumpCooldown > 0) state.bumpCooldown -= dt;
         const maxTraffic = config.route === 'night' ? 6 : 5;
         for (let i = state.traffic.length - 1; i >= 0; i--) {
@@ -2750,7 +2929,11 @@
             state.bumpCooldown = 1.6;
             audio.playBump();
             adjustComfort(-22, '😠 ¡Cuidado con el tráfico!');
-            applyReward(-50, -10, veh.type === 'moto' ? '🏍️ Choque' : '🚗 Choque');
+            if (veh.type === 'police') {
+              applyReward(-40, -6, '🚔 ¡Multa por choque!');
+            } else {
+              applyReward(-50, -10, veh.type === 'moto' ? '🏍️ Choque' : '🚗 Choque');
+            }
           }
 
           if (veh.z < -35 || veh.z > 390) state.traffic.splice(i, 1);
@@ -2759,7 +2942,7 @@
           spawnTrafficVehicle(185 + Math.random() * 140);
         }
 
-        // 10. Semáforos y Peatones en Ciudad
+        // 13. SEMÁFOROS Y PEATONES EN CIUDAD
         if (state.zone === 'city') {
           if (!state.trafficLight) {
             spawnTrafficLight(state.distance + 240 + Math.random() * 200);
@@ -2790,7 +2973,11 @@
               if (tl.phase === 'red') {
                 audio.playBump();
                 adjustComfort(-12, '😠 ¡Semáforo en rojo!');
-                applyReward(-40, -10, '🚦 Semáforo en rojo');
+                if (isPoliceNearby()) {
+                  applyReward(-40, -6, '🚔 ¡Multa de Policía!');
+                } else {
+                  applyReward(-40, -10, '🚦 Semáforo en rojo');
+                }
               }
             }
             if (distTl < -35) state.trafficLight = null;
@@ -2849,16 +3036,24 @@
           state.trafficLight = null;
         }
 
-        // 11. Lógica de paradas y avisos en el HUD izquierdo
+        // 14. PARADAS Y AVISOS DINÁMICOS EN HUD IZQUIERDO
         const inStopZone = distToStop <= 22 && distToStop >= -16;
         const inRightLane = state.busX > 0.05;
         const distCw = state.crosswalk ? (state.crosswalk.z - state.distance) : 999;
         const distTl = state.trafficLight ? (state.trafficLight.z - state.distance) : 999;
         const distSecStart = state.specialSection ? (state.specialSection.startZ - state.distance) : 999;
         const distRwStart = state.roadworks ? (state.roadworks.startZ - state.distance) : 999;
+        const distDog = state.dogEvent ? (state.dogEvent.z - state.distance) : 999;
+        const distCyc = state.cyclist ? (state.cyclist.z - state.distance) : 999;
+        const distSb = state.speedBump ? (state.speedBump.z - state.distance) : 999;
 
-        if (state.ambulance && state.ambulance.phase === 'behind') {
-          setEventAlert('🚑 ¡AMBULANCIA DETRÁS! Apártate a la derecha', 'siren');
+        if (state.emergency && state.emergency.phase === 'behind') {
+          setEventAlert(
+            state.emergency.kind === 'police'
+              ? '🚔 ¡POLICÍA EN EMERGENCIA! Apártate a la derecha'
+              : '🚑 ¡AMBULANCIA DETRÁS! Apártate a la derecha',
+            'siren'
+          );
         } else if (state.doorsOpen && state.gasPressed) {
           setEventAlert('🚪 ¡Cierra las puertas para continuar!', 'danger');
         } else if (inStopZone && !state.stopServiced) {
@@ -2912,6 +3107,8 @@
           advanceToNextStop();
         } else if (state.doorsOpen && state.stopServiced) {
           setEventAlert('🚪 Cierra las puertas para seguir', 'alert');
+        } else if (state.dogEvent && !state.dogEvent.resolved && distDog > 0 && distDog < 125) {
+          setEventAlert('🐕 ¡Cuidado! Perro cruzando (' + Math.round(distDog) + ' m)', 'danger');
         } else if (state.isRaining && !state.wipersOn) {
           setEventAlert('🌧️ ¡Llueve! Activa los limpiaparabrisas', 'alert');
         } else if (state.roadworks && distRwStart < 150 && distRwStart > -110) {
@@ -2934,11 +3131,15 @@
           } else if (sec.type === 'bridge') {
             setEventAlert('🌉 Cruzando puente sobre el río', '');
           } else {
-            setEventAlert('🔄 En rotonda: ¡no te salgas!', 'alert');
+            setEventAlert('🔄 En rotonda: ¡sigue la curva sin salirte!', 'alert');
           }
-        } else if (state.specialSection && distSecStart > 0 && distSecStart < 150) {
-          const label = state.specialSection.type === 'tunnel' ? '🚇 Túnel' : (state.specialSection.type === 'bridge' ? '🌉 Puente' : '🔄 Rotonda');
-          setEventAlert(label + ' a ' + Math.round(distSecStart) + ' m', 'alert');
+        } else if (state.specialSection && distSecStart > 0 && distSecStart < 160) {
+          const label = state.specialSection.type === 'tunnel' ? '🚇 Túnel próximo' : (state.specialSection.type === 'bridge' ? '🌉 Puente próximo' : '🔄 Rotonda próxima');
+          setEventAlert(label + ' (' + Math.round(distSecStart) + ' m)', 'alert');
+        } else if (state.cyclist && !state.cyclist.resolved && distCyc > 0 && distCyc < 100) {
+          setEventAlert('🚴 Ciclista en arcén derecho: deja margen', 'alert');
+        } else if (state.speedBump && !state.speedBump.resolved && distSb > 0 && distSb < 85) {
+          setEventAlert('⚠️ Badén próximo: reduce la velocidad', 'alert');
         } else if (state.crosswalk && !state.crosswalk.resolved && distCw < 120 && distCw > 0) {
           setEventAlert('🚶 Paso de cebra a ' + Math.round(distCw) + ' m', 'alert');
         } else if (distToStop > 0 && distToStop < 160) {
@@ -2947,7 +3148,7 @@
           setEventAlert('', '');
         }
 
-        // 12. Actualizar HUDs laterales
+        // 15. Actualizar HUDs laterales
         hudTimer.textContent = config.mode === 'free' ? 'LIBRE' : formatClock(state.timeLeft);
         hudScore.textContent = state.score;
         hudPax.textContent = state.totalPassengers;
@@ -2982,7 +3183,8 @@
         const busW = Math.min(w * 0.34, h * 0.62, 230);
         const busH = busW * 0.86;
         const centerX = w * 0.5 + state.steerInput * 18;
-        const bounce = Math.abs(state.speed) > 1 ? Math.sin(state.bouncePhase) * 2.2 : 0;
+        const bumpBounce = state.speedBumpShake > 0 ? Math.sin(state.elapsed * 32) * 10 * state.speedBumpShake : 0;
+        const bounce = (Math.abs(state.speed) > 1 ? Math.sin(state.bouncePhase) * 2.2 : 0) + bumpBounce;
         const baseY = h * 0.94 + bounce;
         const tilt = state.steerInput * 0.055;
 
@@ -3099,12 +3301,10 @@
         ctx.restore();
       }
 
-      /* Cartel LED superior + Retrovisor con pasajeros + Adorno pendular */
       function drawCabinTopDetails(w, h) {
         const cx = w * 0.5;
         const skin = SKINS[config.skin] || SKINS.green;
 
-        // 1. Cartel luminoso LED interior (muy compacto arriba)
         const ledW = Math.min(240, w * 0.34);
         const ledH = 20;
         const ledY = 6;
@@ -3122,7 +3322,6 @@
         ctx.textAlign = 'center';
         ctx.fillText('PRÓXIMA: ' + state.currentStopName, cx, ledY + 13.5);
 
-        // 2. Retrovisor interior (debajo del LED)
         const mirW = Math.min(116, w * 0.2);
         const mirH = 24;
         const mirY = ledY + ledH + 4;
@@ -3133,15 +3332,14 @@
         ctx.fill();
         ctx.stroke();
 
-        // Destello azul/rojo si viene ambulancia por detrás
-        if (state.ambulance && state.ambulance.phase === 'behind') {
-          const isBlue = Math.floor(state.elapsed * 10) % 2 === 0;
-          ctx.fillStyle = isBlue ? 'rgba(59, 130, 246, 0.55)' : 'rgba(239, 68, 68, 0.55)';
+        // Destello azul/rojo si viene policía o ambulancia por detrás
+        if (state.emergency && state.emergency.phase === 'behind') {
+          const isBlue = Math.floor(state.elapsed * 12) % 2 === 0;
+          ctx.fillStyle = isBlue ? 'rgba(59, 130, 246, 0.65)' : 'rgba(239, 68, 68, 0.65)';
           drawRoundedRect(cx - mirW / 2 + 2, mirY + 2, mirW - 4, mirH - 4, 5);
           ctx.fill();
         }
 
-        // Siluetas de pasajeros a bordo en el retrovisor
         const shownPax = Math.min(6, state.totalPassengers);
         ctx.fillStyle = '#94a3b8';
         for (let i = 0; i < shownPax; i++) {
@@ -3152,7 +3350,7 @@
           ctx.fillRect(px - 4, mirY + 15, 8, 6);
         }
 
-        // 3. Adorno colgante (pino ambientador) con física pendular real
+        // Adorno colgante pendular
         const anchorY = mirY + mirH;
         const ropeLen = Math.min(34, h * 0.10);
         ctx.save();
@@ -3166,7 +3364,6 @@
         ctx.lineTo(0, ropeLen);
         ctx.stroke();
 
-        // Ambientador de pino verde brillante
         ctx.fillStyle = '#22c55e';
         ctx.strokeStyle = '#14532d';
         ctx.lineWidth = 1.2;
@@ -3195,6 +3392,13 @@
         const h = canvas.clientHeight;
         if (w === 0 || h === 0) return;
 
+        const camShakeY = (state.cameraMode === 'cabin' && state.speedBumpShake > 0)
+          ? Math.sin(state.elapsed * 32) * 8 * state.speedBumpShake
+          : 0;
+
+        ctx.save();
+        ctx.translate(0, camShakeY);
+
         const isNight = state.lightsOn || state.inTunnelNow || config.route === 'night';
         const isCity = state.zone === 'city';
         const horizonY = state.cameraMode === 'exterior' ? h * 0.38 : h * 0.44;
@@ -3219,7 +3423,7 @@
           tunGrad.addColorStop(0, '#020617');
           tunGrad.addColorStop(1, '#1e293b');
           ctx.fillStyle = tunGrad;
-          ctx.fillRect(0, 0, w, horizonY + 2);
+          ctx.fillRect(0, -16, w, horizonY + 18);
         } else {
           const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
           if (isNight) {
@@ -3235,7 +3439,7 @@
             skyGrad.addColorStop(1, '#bae6fd');
           }
           ctx.fillStyle = skyGrad;
-          ctx.fillRect(0, 0, w, horizonY + 2);
+          ctx.fillRect(0, -16, w, horizonY + 18);
 
           if (isNight) {
             ctx.fillStyle = 'rgba(255,255,255,0.75)';
@@ -3275,7 +3479,7 @@
         ctx.fillStyle = state.inTunnelNow
           ? '#0f172a'
           : (isCity ? (isNight ? '#334155' : '#94a3b8') : (isNight ? '#052e16' : '#16a34a'));
-        ctx.fillRect(0, horizonY, w, roadH);
+        ctx.fillRect(0, horizonY, w, roadH + 16);
 
         // 3. Carretera Pseudo-3D
         const strips = 56;
@@ -3346,6 +3550,24 @@
             ctx.fill();
           }
 
+          // Badén (franjas amarillas y negras)
+          if (state.speedBump && Math.abs(worldZ - state.speedBump.z) < 2.6) {
+            for (let b = -4; b <= 4; b++) {
+              ctx.fillStyle = (b % 2 === 0) ? '#facc15' : '#0f172a';
+              const bx1 = centerX1 + (b / 9) * roadW1;
+              const bx2 = centerX2 + (b / 9) * roadW2;
+              const bw1 = roadW1 / 9;
+              const bw2 = roadW2 / 9;
+              ctx.beginPath();
+              ctx.moveTo(bx1 - bw1 / 2, y1);
+              ctx.lineTo(bx1 + bw1 / 2, y1);
+              ctx.lineTo(bx2 + bw2 / 2, y2 + 1);
+              ctx.lineTo(bx2 - bw2 / 2, y2 + 1);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+
           if (isCity && state.trafficLight && Math.abs(worldZ - (state.trafficLight.z - 4)) < 2.2) {
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
@@ -3386,7 +3608,7 @@
           }
         }
 
-        // 4. Decoración lateral + Tramos Especiales
+        // 4. Decoración lateral + Tramos Especiales (Rotondas, Túneles, Puentes)
         const firstObj = Math.floor(state.distance / 28) * 28;
         const bColors = ['#e11d48', '#2563eb', '#d97706', '#0d9488', '#7c3aed', '#475569'];
         for (let wz = firstObj + 196; wz >= firstObj; wz -= 28) {
@@ -3429,24 +3651,54 @@
           }
 
           if (objInRoundabout) {
-            const islX = p.centerX - p.roadW * 0.85;
+            // Isleta central grande y decorada + señales de galones azules y blancos
+            const islX = p.centerX - p.roadW * 0.82;
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.ellipse(islX, p.y + 2 * s, 56 * s, 18 * s, 0, 0, Math.PI * 2);
+            ctx.fill();
+
             ctx.fillStyle = '#16a34a';
             ctx.beginPath();
-            ctx.ellipse(islX, p.y, 44 * s, 14 * s, 0, 0, Math.PI * 2);
+            ctx.ellipse(islX, p.y, 50 * s, 15 * s, 0, 0, Math.PI * 2);
             ctx.fill();
+
+            // Flores de colores
             ctx.fillStyle = '#facc15';
             ctx.beginPath();
-            ctx.arc(islX - 14 * s, p.y - 2 * s, 3 * s, 0, Math.PI * 2);
-            ctx.arc(islX + 14 * s, p.y - 3 * s, 3 * s, 0, Math.PI * 2);
+            ctx.arc(islX - 20 * s, p.y - 2 * s, 3.5 * s, 0, Math.PI * 2);
+            ctx.arc(islX + 18 * s, p.y - 3 * s, 3.5 * s, 0, Math.PI * 2);
             ctx.fill();
+            ctx.fillStyle = '#f43f5e';
+            ctx.beginPath();
+            ctx.arc(islX - 8 * s, p.y + 3 * s, 3 * s, 0, Math.PI * 2);
+            ctx.arc(islX + 8 * s, p.y + 2 * s, 3 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Fuente/monumento central
             if (idx % 2 === 0) {
-              ctx.fillStyle = '#cbd5e1';
-              ctx.fillRect(islX - 8 * s, p.y - 32 * s, 16 * s, 28 * s);
+              ctx.fillStyle = '#94a3b8';
+              ctx.fillRect(islX - 9 * s, p.y - 34 * s, 18 * s, 30 * s);
               ctx.fillStyle = '#38bdf8';
               ctx.beginPath();
-              ctx.arc(islX, p.y - 36 * s, 9 * s, 0, Math.PI * 2);
+              ctx.arc(islX, p.y - 39 * s, 11 * s, 0, Math.PI * 2);
               ctx.fill();
             }
+
+            // Señal de galones azul y blanca en el borde exterior derecho
+            const chevX = p.centerX + p.roadW * 0.58;
+            ctx.fillStyle = '#2563eb';
+            ctx.fillRect(chevX, p.y - 18 * s, 24 * s, 12 * s);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = Math.max(1.5, 2.5 * s);
+            ctx.beginPath();
+            ctx.moveTo(chevX + 6 * s, p.y - 16 * s);
+            ctx.lineTo(chevX + 12 * s, p.y - 12 * s);
+            ctx.lineTo(chevX + 6 * s, p.y - 8 * s);
+            ctx.moveTo(chevX + 14 * s, p.y - 16 * s);
+            ctx.lineTo(chevX + 20 * s, p.y - 12 * s);
+            ctx.lineTo(chevX + 14 * s, p.y - 8 * s);
+            ctx.stroke();
             continue;
           }
 
@@ -3486,7 +3738,30 @@
           });
         }
 
-        // 4b. Obras en carretera (conos naranjas y valla)
+        // Señal azul previa de glorieta antes de entrar a la rotonda
+        if (sec && sec.type === 'roundabout') {
+          const signProj = projectZ((sec.startZ - 35) - state.distance);
+          if (signProj) {
+            const s = signProj.t * 1.25;
+            const sx = signProj.centerX + signProj.roadW * 0.58;
+            const sy = signProj.y;
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(sx - 2 * s, sy - 44 * s, 4 * s, 44 * s);
+            ctx.fillStyle = '#2563eb';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = Math.max(1.5, 2.5 * s);
+            ctx.beginPath();
+            ctx.arc(sx, sy - 50 * s, 13 * s, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 ' + Math.max(9, Math.floor(13 * s)) + 'px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('↻', sx, sy - 45.5 * s);
+          }
+        }
+
+        // 4b. Obras en carretera
         if (state.roadworks) {
           const rw = state.roadworks;
           for (let cz = rw.endZ; cz >= rw.startZ; cz -= 22) {
@@ -3506,7 +3781,7 @@
           }
         }
 
-        // 4c. Semáforo funcional en Ciudad
+        // 4c. Semáforo funcional
         if (isCity && state.trafficLight) {
           const tlProj = projectZ(state.trafficLight.z - state.distance);
           if (tlProj) {
@@ -3551,11 +3826,11 @@
           ctx.fillRect(sx + 6 * s, sy - 52 * s, 68 * s, 36 * s);
 
           ctx.fillStyle = '#16a34a';
-          ctx.fillRect(sx - 16 * s, sy - 88 * s, 114 * s, 22 * s);
+          ctx.fillRect(sx - 18 * s, sy - 88 * s, 118 * s, 22 * s);
           ctx.fillStyle = '#ffffff';
-          ctx.fillRect(sx - 13 * s, sy - 85 * s, 108 * s, 16 * s);
+          ctx.fillRect(sx - 15 * s, sy - 85 * s, 112 * s, 16 * s);
           ctx.fillStyle = '#14532d';
-          ctx.font = '900 ' + Math.max(7, Math.floor(9.5 * s)) + 'px sans-serif';
+          ctx.font = '900 ' + Math.max(7, Math.floor(9.2 * s)) + 'px sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(state.currentStopName, sx + 41 * s, sy - 73 * s);
 
@@ -3565,7 +3840,85 @@
           });
         }
 
-        // 5b. Peatones cruzando paso de cebra
+        // 5b. PERRO ANIMADO CRUZANDO
+        if (state.dogEvent) {
+          const dog = state.dogEvent;
+          const dogProj = projectZ(dog.z - state.distance);
+          if (dogProj) {
+            const s = dogProj.t * 1.3;
+            const dx = dogProj.centerX + dog.x * dogProj.roadW * 0.54;
+            const dy = dogProj.y - dog.jumpY * s;
+            const facing = dog.jumped ? -dog.dir : dog.dir;
+            const legMove = Math.sin(dog.phase) * 4 * s;
+            const tailWag = Math.sin(dog.phase * 1.6) * 5 * s;
+
+            ctx.save();
+            ctx.translate(dx, dy);
+            ctx.scale(facing, 1);
+
+            // Patitas en movimiento
+            ctx.strokeStyle = dog.color;
+            ctx.lineWidth = Math.max(1.5, 3 * s);
+            ctx.beginPath();
+            ctx.moveTo(-7 * s, -9 * s); ctx.lineTo(-7 * s + legMove, 0);
+            ctx.moveTo(-3 * s, -9 * s); ctx.lineTo(-3 * s - legMove, 0);
+            ctx.moveTo(5 * s, -9 * s);  ctx.lineTo(5 * s - legMove, 0);
+            ctx.moveTo(8 * s, -9 * s);  ctx.lineTo(8 * s + legMove, 0);
+            ctx.stroke();
+
+            // Cola agitándose
+            ctx.beginPath();
+            ctx.moveTo(-10 * s, -12 * s);
+            ctx.lineTo(-16 * s, -18 * s + tailWag);
+            ctx.stroke();
+
+            // Cuerpo
+            ctx.fillStyle = dog.color;
+            ctx.beginPath();
+            ctx.ellipse(0, -11 * s, 11 * s, 5.5 * s, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Cabeza y oreja simpática
+            ctx.beginPath();
+            ctx.arc(10 * s, -16 * s, 5.5 * s, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#451a03';
+            ctx.beginPath();
+            ctx.ellipse(8 * s, -15 * s, 2.5 * s, 4.5 * s, 0.25, 0, Math.PI * 2);
+            ctx.fill();
+            // Ojo y hocico
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(12.5 * s, -17 * s, 1.2 * s, 0, Math.PI * 2);
+            ctx.arc(15.5 * s, -15.5 * s, 1.4 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+          }
+        }
+
+        // 5c. CICLISTA EN EL ARCÉN DERECHO
+        if (state.cyclist) {
+          const cyc = state.cyclist;
+          const cycProj = projectZ(cyc.z - state.distance);
+          if (cycProj) {
+            const s = cycProj.t * 1.25;
+            const cx = cycProj.centerX + cyc.x * cycProj.roadW * 0.54;
+            const cy = cycProj.y;
+            const pedal = Math.sin(cyc.phase) * 3 * s;
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(cx - 2 * s, cy - 14 * s, 4 * s, 14 * s);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(cx - 5 * s, cy - 26 * s + pedal * 0.3, 10 * s, 12 * s);
+            ctx.fillStyle = '#facc15'; // Casco amarillo brillante
+            ctx.beginPath();
+            ctx.arc(cx, cy - 30 * s, 5 * s, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 5d. Peatones cruzando paso de cebra
         if (isCity && state.crosswalk) {
           const cwProj = projectZ(state.crosswalk.z - state.distance);
           if (cwProj) {
@@ -3594,10 +3947,15 @@
           }
         }
 
-        // 6. Tráfico + Ambulancia adelantando
+        // 6. Tráfico + Policía/Ambulancia adelantando
         const allVehicles = state.traffic.slice();
-        if (state.ambulance && state.ambulance.phase === 'passing') {
-          allVehicles.push({ z: state.ambulance.z, x: state.ambulance.x, type: 'ambulance', oncoming: false });
+        if (state.emergency && state.emergency.phase === 'passing') {
+          allVehicles.push({
+            z: state.emergency.z,
+            x: state.emergency.x,
+            type: state.emergency.kind,
+            oncoming: false
+          });
         }
         allVehicles.sort(function (a, b) { return b.z - a.z; }).forEach(function (veh) {
           const p = projectZ(veh.z);
@@ -3606,7 +3964,37 @@
           const cx = p.centerX + veh.x * p.roadW * 0.55;
           const cy = p.y;
 
-          if (veh.type === 'ambulance') {
+          if (veh.type === 'police') {
+            const pw = 52 * s;
+            const ph = 28 * s;
+            // Carrocería blanca y azul policía
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(cx - pw / 2, cy - ph, pw, ph);
+            ctx.fillStyle = '#1d4ed8';
+            ctx.fillRect(cx - pw / 2, cy - ph * 0.48, pw, ph * 0.28);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(cx - pw * 0.36, cy - ph * 1.44, pw * 0.72, ph * 0.45);
+            // Barra de luces azul/roja parpadeante
+            const flashBlue = Math.floor(state.elapsed * 14) % 2 === 0;
+            ctx.fillStyle = flashBlue ? '#3b82f6' : '#ef4444';
+            ctx.shadowColor = ctx.fillStyle;
+            ctx.shadowBlur = 16 * s;
+            ctx.fillRect(cx - pw * 0.24, cy - ph * 1.62, pw * 0.24, ph * 0.18);
+            ctx.fillStyle = flashBlue ? '#ef4444' : '#3b82f6';
+            ctx.shadowColor = ctx.fillStyle;
+            ctx.fillRect(cx, cy - ph * 1.62, pw * 0.24, ph * 0.18);
+            ctx.shadowBlur = 0;
+            // Rótulo POLICÍA
+            if (s > 0.45) {
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '900 ' + Math.max(6, Math.floor(7.5 * s)) + 'px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('POLICÍA', cx, cy - ph * 0.28);
+            }
+            ctx.fillStyle = veh.oncoming ? '#fef08a' : '#ef4444';
+            ctx.fillRect(cx - pw * 0.44, cy - ph * 0.55, pw * 0.14, ph * 0.22);
+            ctx.fillRect(cx + pw * 0.30, cy - ph * 0.55, pw * 0.14, ph * 0.22);
+          } else if (veh.type === 'ambulance') {
             const aw = 58 * s;
             const ah = 42 * s;
             ctx.fillStyle = '#f8fafc';
@@ -3656,7 +4044,7 @@
           }
         });
 
-        // 7. Lluvia cayendo + gotas acumuladas en el cristal
+        // 7. Lluvia cayendo + gotas acumuladas
         if (state.isRaining || state.wipersOn) {
           ctx.strokeStyle = 'rgba(186, 230, 253, 0.62)';
           ctx.lineWidth = 1.5;
@@ -3730,6 +4118,8 @@
           ctx.fillStyle = skin.accent;
           ctx.fillRect(0, h - 10, w, 2);
         }
+
+        ctx.restore();
       }
 
       /* =====================================================================
